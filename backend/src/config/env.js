@@ -11,9 +11,11 @@ dotenv.config({ path: envPath, quiet: true });
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  HOST: z.string().trim().optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:4000'),
   TRUST_PROXY: z.string().trim().optional().default('false'),
+  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   DATABASE_URL: z
     .string()
     .min(1, 'DATABASE_URL is required')
@@ -106,6 +108,48 @@ if (!parsed.success) {
     .join('; ');
   throw new Error(`Environment validation failed: ${details}`);
 }
+
+export function validateProductionConfig(data) {
+  if (data.NODE_ENV !== 'production') {
+    return;
+  }
+
+  const origins = data.CORS_ORIGIN.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  if (origins.length === 0) {
+    throw new Error('Production config error: CORS_ORIGIN must specify at least one HTTPS origin');
+  }
+
+  for (const origin of origins) {
+    if (origin === '*') {
+      throw new Error('Production config error: CORS_ORIGIN cannot use wildcard "*"');
+    }
+    let url;
+    try {
+      url = new URL(origin);
+    } catch {
+      throw new Error(`Production config error: invalid CORS_ORIGIN URL "${origin}"`);
+    }
+    if (url.protocol !== 'https:') {
+      throw new Error(
+        `Production config error: CORS_ORIGIN "${origin}" must use https:// in production`
+      );
+    }
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1') {
+      throw new Error(
+        `Production config error: CORS_ORIGIN cannot target localhost ("${origin}")`
+      );
+    }
+  }
+
+  if (data.DATABASE_URL.includes('CHANGE_ME')) {
+    throw new Error('Production config error: DATABASE_URL must not contain placeholder credentials');
+  }
+}
+
+validateProductionConfig(parsed.data);
 
 export const env = {
   ...parsed.data,

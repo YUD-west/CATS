@@ -111,14 +111,52 @@ npm run verify -- ..\frontend
 
 ---
 
-## 3. Production Deployment Checklist
+## 3. Production Deployment Configuration (Vercel + Render + Managed MySQL 8)
 
-Before deploying CATS to a production server or campus intranet:
+CATS preserves its approved architecture: static Vanilla ES modules + Three.js on **Vercel** (`vercel.json`), Express + Prisma on **Render** (`render.yaml`, root `backend`), and a persistent **MySQL 8.0.16+ InnoDB** database.
 
-1. Set `NODE_ENV=production` so `cats_session` cookies automatically enable the `Secure` flag.
-2. Terminate **HTTPS/TLS** in front of Node.js (e.g., Nginx, Caddy, or platform TLS router).
-3. Configure `TRUST_PROXY=1` (or trusted proxy subnet) **only** when running behind a reverse proxy so `express-rate-limit` reads client IPs accurately without allowing header spoofing.
-4. Set `CORS_ORIGIN` to the exact production origin(s) (comma-separated if multiple, no trailing slashes).
-5. Rotate `JWT_SECRET`, database user credentials, and initial administrator credentials.
-6. Run `npx prisma migrate deploy` (never `prisma migrate reset` or destructive commands) during release rollouts.
-7. Configure automated scheduled `mysqldump` backups of `cats_db` and verify restore drills before populating production classroom inventories and teacher accounts.
+### Managed MySQL 8 Requirements
+
+- Must be a true **MySQL 8.0.16+ (InnoDB)** instance (required for `CHECK` constraints, foreign keys, `SELECT ... FOR UPDATE`, and `GET_LOCK` advisory locks — do not use MariaDB or Vitess/PlanetScale).
+- Place the MySQL instance in the **same geographic region** as Render to minimize query latency.
+- Append conservative pooling and TLS verification parameters to `DATABASE_URL` (URL-encode special password characters):
+  `mysql://<USER>:<PASSWORD>@<HOST>:<PORT>/cats_db?connection_limit=5&pool_timeout=15&sslaccept=strict`
+  *(If your MySQL provider uses a custom CA certificate, place it under `backend/prisma/certs/ca.pem` or pass `&sslcert=./certs/ca.pem` relative to `backend/prisma/`.)*
+- Enable automated daily backups and perform a restore drill before importing production records.
+
+### Render Backend Service (`Root Directory: backend`)
+
+Configured via `render.yaml` (or matching manual Web Service settings):
+
+| Setting | Value |
+|---|---|
+| **Root Directory** | `backend` |
+| **Runtime** | Node `>= 20.0.0` |
+| **Build Command** | `npm ci --omit=dev && npx --no-install prisma generate` |
+| **Pre-Deploy Command** | `npm run prisma:deploy` *(paid plans; never run migrations on every server boot)* |
+| **Start Command** | `npm start` *(runs `node src/server.js` listening on `HOST=0.0.0.0` and Render's `PORT`)* |
+| **Health Check Path** | `/api/health` *(expects HTTP `200`, `{"status":"ok","database":"connected"}`)* |
+| **Instances** | `1` *(avoids duplicate `setInterval` session cleanup timers)* |
+
+Reference `backend/.env.production.example` for all required environment variables:
+- `NODE_ENV=production`, `HOST=0.0.0.0`, `SHUTDOWN_TIMEOUT_MS=10000`
+- `CORS_ORIGIN=https://<your-vercel-app>.vercel.app` *(exact HTTPS origin, no trailing slash)*
+- `TRUST_PROXY=1` *(trusts Render's load balancer hop so direct `.onrender.com` requests cannot spoof `X-Forwarded-For`)*
+- `DATABASE_URL`, `JWT_SECRET` (`>= 32` chars random hex), `JWT_EXPIRES_IN=8h`, `SESSION_RETENTION_DAYS=30`, `SESSION_CLEANUP_INTERVAL_MS=3600000`, `LOGIN_RATE_LIMIT_WINDOW_MS=900000`, `LOGIN_RATE_LIMIT_MAX=10`
+
+### Vercel Frontend Project (`Root Directory: .`)
+
+Configured via `vercel.json`:
+1. Replace `https://replace-with-your-render-service.onrender.com/api/:path*` in `vercel.json` with your actual live Render service URL (`https://<your-service>.onrender.com/api/:path*`).
+2. Deploy with **Framework Preset**: `Other`, **Root Directory**: `.`, **Build Command**: *(empty)*, **Output Directory**: `frontend` (from `vercel.json`).
+3. `/api/*` requests proxy cleanly to Render, keeping `cats_session` (`HttpOnly`, `Secure`, `SameSite=Lax`) first-party on the Vercel domain while static routes receive strict CSP (`script-src 'self'`, `style-src 'self'`, `object-src 'none'`).
+4. Update `CORS_ORIGIN` on Render to match your exact live Vercel `https://` origin. *(Note: official institutional university deployments require Vercel Pro under Vercel's Hobby non-commercial terms, and Render Starter `$7/mo` avoids Free-tier 30–60s cold starts and grants Shell + Pre-Deploy access.)*
+
+### Deterministic Migrations & Initial Admin Bootstrap
+
+1. **Apply Migrations Once per Release**:
+   - On Render Starter+: `preDeployCommand: npm run prisma:deploy` applies pending migrations safely before traffic shifts.
+   - On Render Free (no Pre-Deploy/Shell): run `npx prisma migrate deploy` once from a trusted workstation pointed at the TLS `DATABASE_URL` before launching traffic.
+2. **Bootstrap Initial Administrator Once**:
+   - On Render Starter+: open **Render → Shell** in `backend/` and run `npm run bootstrap:admin`.
+   - On Render Free: run `npm run bootstrap:admin` once from your trusted workstation against the remote TLS `DATABASE_URL`. Never leave `BOOTSTRAP_ADMIN_PASSWORD` stored in Render environment variables.

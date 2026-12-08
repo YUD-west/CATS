@@ -9,7 +9,7 @@ CATS follows a single-origin, server-rendered static frontend paired with an Exp
 Every HTTP request enters `backend/src/app.js` in the following order:
 
 1. **Reverse-Proxy Configuration (`app.set('trust proxy', env.TRUST_PROXY)`)**: Controlled by `TRUST_PROXY` (`false` by default in `backend/src/config/env.js`) so rate-limit buckets cannot be spoofed via `X-Forwarded-For` unless deployed behind a trusted proxy.
-2. **HTTP Security Headers (`securityHeaders`)**: Configured via Helmet in `backend/src/middleware/security.js` with `defaultSrc: ["'self'"]`, `scriptSrc: ["'self'"]`, `styleSrc: ["'self'", "'unsafe-inline'"]`, and `imgSrc: ["'self'", 'data:']`.
+2. **HTTP Security Headers (`securityHeaders`)**: Configured via Helmet in `backend/src/middleware/security.js` with `defaultSrc: ["'self'"]`, `baseUri: ["'self'"]`, `formAction: ["'self'"]`, `frameAncestors: ["'self'"]`, `objectSrc: ["'none'"]`, `scriptSrc: ["'self'"]`, `scriptSrcAttr: ["'none'"]`, `styleSrc: ["'self'"]`, `imgSrc: ["'self'", 'data:']`, and `connectSrc: ["'self'"]`.
 3. **CORS Allowlist (`corsMiddleware`)**: Validates request `Origin` against comma-separated `ALLOWED_ORIGINS` (`CORS_ORIGIN`) with `credentials: true`.
 4. **Cookies & JSON Parsing**: `cookieParser()` + `express.json({ limit: '1mb' })`.
 5. **CSRF Origin Guard (`csrfOriginGuard` on `/api`)**: For `POST`, `PUT`, `PATCH`, and `DELETE`, validates `Origin` or `Referer` against `ALLOWED_ORIGINS` and requires `Content-Type: application/json` or `X-Requested-With: fetch` on browser-originated requests.

@@ -2,6 +2,10 @@ import { Prisma } from '@prisma/client';
 import { env } from '../config/env.js';
 import { AppError } from '../utils/errors.js';
 
+export function sanitizeLogMessage(value) {
+  return String(value ?? '').replace(/mysql:\/\/\S+/gi, 'mysql://[REDACTED]');
+}
+
 export function errorHandler(err, _req, res, _next) {
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({
@@ -71,7 +75,7 @@ export function errorHandler(err, _req, res, _next) {
   }
 
   if (env.NODE_ENV !== 'test') {
-    console.error('[CATS Error]', err?.name ?? 'Error', err?.message ?? err);
+    console.error('[CATS Error]', err?.name ?? 'Error', sanitizeLogMessage(err?.message ?? err));
   }
 
   return res.status(500).json({

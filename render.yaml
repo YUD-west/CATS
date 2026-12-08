@@ -1,0 +1,36 @@
+services:
+  - type: web
+    name: cats-backend
+    runtime: node
+    rootDir: backend
+    plan: starter
+    numInstances: 1
+    buildCommand: npm ci --omit=dev && npx --no-install prisma generate
+    preDeployCommand: npm run prisma:deploy
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SHUTDOWN_TIMEOUT_MS
+        value: "10000"
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: SESSION_RETENTION_DAYS
+        value: "30"
+      - key: SESSION_CLEANUP_INTERVAL_MS
+        value: "3600000"
+      - key: LOGIN_RATE_LIMIT_WINDOW_MS
+        value: "900000"
+      - key: LOGIN_RATE_LIMIT_MAX
+        value: "10"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false

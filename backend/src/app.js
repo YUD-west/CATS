@@ -20,12 +20,18 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp({ trustProxy = env.TRUST_PROXY } = {}) {
   const app = express();
+  const isProd = env.NODE_ENV === 'production';
 
+  app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
   app.use(securityHeaders);
   app.use(corsMiddleware);
   app.use(cookieParser());
   app.use(express.json({ limit: '1mb' }));
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
   app.use('/api', csrfOriginGuard);
 
   app.get('/api/health', async (_req, res) => {
@@ -56,7 +62,19 @@ export function createApp({ trustProxy = env.TRUST_PROXY } = {}) {
 
   app.use(
     express.static(path.join(__dirname, '../../frontend'), {
-      dotfiles: 'ignore'
+      dotfiles: 'ignore',
+      setHeaders(res, filePath) {
+        if (!isProd || filePath.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+          return;
+        }
+        const normalized = filePath.replace(/\\/g, '/');
+        if (normalized.includes('/assets/vendor/three/')) {
+          res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+        }
+      }
     })
   );
 
