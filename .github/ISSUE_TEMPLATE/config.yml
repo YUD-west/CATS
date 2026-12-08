@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/YUD-west/CATS/security/advisories/new
+    about: Please report security vulnerabilities privately rather than in public issues (see SECURITY.md).
+  - name: Contributing Guidelines
+    url: https://github.com/YUD-west/CATS/blob/main/CONTRIBUTING.md
+    about: Review local setup, cats_db vs cats_test safety rules, and verification steps.

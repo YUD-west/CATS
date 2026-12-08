@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 680" width="1160" height="680" role="img" aria-labelledby="er-title er-desc">
+  <title id="er-title">CATS Database Entity-Relationship Diagram</title>
+  <desc id="er-desc">MySQL 8 InnoDB schema across 7 tables generated directly from backend/prisma/schema.prisma and SQL migrations.</desc>
+
+  <rect width="1160" height="680" rx="14" fill="#0B1929"/>
+  <rect x="16" y="16" width="1128" height="648" rx="10" fill="none" stroke="#1E3C5C" stroke-width="1.2"/>
+
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <text x="36" y="48" font-size="18" font-weight="700" fill="#F1F6FA">CATS Database Schema (MySQL 8.x InnoDB · Prisma)</text>
+    <text x="36" y="68" font-size="12.5" fill="#8FAFC9">All 7 core tables, primary/unique/foreign keys, ON DELETE policies, and reservation concurrency constraints from schema.prisma</text>
+
+    <!-- Connector Lines -->
+    <g stroke="#2C6B8A" stroke-width="1.6" fill="none">
+      <!-- users -> sessions -->
+      <path d="M 164 260 L 164 316" stroke="#289468"/>
+      <!-- users -> reservations (teacher & admin intervention) -->
+      <path d="M 288 164 L 414 164" stroke="#289468"/>
+      <!-- classrooms -> reservations (classroom & activeClassroom) -->
+      <path d="M 856 164 L 730 164" stroke="#C58B14"/>
+      <!-- classrooms -> maintenance_records -->
+      <path d="M 980 304 L 980 358"/>
+      <!-- classrooms -> equipment_reports -->
+      <path d="M 856 266 L 730 398"/>
+      <!-- users -> maintenance_records -->
+      <path d="M 288 228 L 844 416" stroke-dasharray="4 3" opacity="0.65"/>
+      <!-- users -> equipment_reports -->
+      <path d="M 288 206 L 414 398"/>
+      <!-- users -> audit_logs -->
+      <path d="M 288 248 L 414 558" stroke-dasharray="4 3" opacity="0.7"/>
+      <!-- classrooms -> audit_logs -->
+      <path d="M 856 284 L 730 558" stroke-dasharray="4 3" opacity="0.7"/>
+    </g>
+
+    <!-- 1. users (top-left) -->
+    <g transform="translate(36, 94)">
+      <rect width="252" height="166" rx="8" fill="#10253D" stroke="#289468" stroke-width="1.5"/>
+      <rect width="252" height="30" rx="8" fill="#144439"/>
+      <text x="12" y="20" font-size="12.5" font-weight="700" fill="#D6F0E4">users</text>
+      <text x="196" y="20" font-size="10.5" fill="#7DE0B4">InnoDB</text>
+      <text x="12" y="48" font-size="11.5" fill="#F5CA6E">PK  id : Int (AI)</text>
+      <text x="12" y="66" font-size="11.5" fill="#D5E3EE">UQ  email : VarChar(191)</text>
+      <text x="12" y="84" font-size="11.5" fill="#D5E3EE">    full_name : VarChar(120)</text>
+      <text x="12" y="102" font-size="11.5" fill="#D5E3EE">    password_hash : VarChar(255)</text>
+      <text x="12" y="120" font-size="11.5" fill="#7DE0B4">    role : ADMIN | TEACHER</text>
+      <text x="12" y="138" font-size="11.5" fill="#9BB6CE">    department · is_active (bool)</text>
+      <text x="12" y="156" font-size="10.5" fill="#8FAFC9">IDX (role, is_active)</text>
+    </g>
+
+    <!-- 2. sessions (bottom-left) -->
+    <g transform="translate(36, 316)">
+      <rect width="252" height="156" rx="8" fill="#10253D" stroke="#28537A" stroke-width="1.4"/>
+      <rect width="252" height="30" rx="8" fill="#143354"/>
+      <text x="12" y="20" font-size="12.5" font-weight="700" fill="#D4E6F5">sessions</text>
+      <text x="12" y="48" font-size="11.5" fill="#F5CA6E">PK  id : VarChar(36) UUID</text>
+      <text x="12" y="66" font-size="11.5" fill="#7DE0B4">FK  user_id → users.id (CASCADE)</text>
+      <text x="12" y="84" font-size="11.5" fill="#D5E3EE">    expires_at : DateTime</text>
+      <text x="12" y="102" font-size="11.5" fill="#D5E3EE">    revoked_at · revocation_reason</text>
+      <text x="12" y="120" font-size="11.5" fill="#9BB6CE">    ip_address · user_agent</text>
+      <text x="12" y="142" font-size="10.5" fill="#8FAFC9">IDX (user_id, revoked_at) · (expires_at)</text>
+    </g>
+
+    <!-- 3. reservations (top-center) -->
+    <g transform="translate(414, 94)">
+      <rect width="316" height="202" rx="8" fill="#10253D" stroke="#C58B14" stroke-width="1.6"/>
+      <rect width="316" height="30" rx="8" fill="#2E2A19"/>
+      <text x="12" y="20" font-size="12.5" font-weight="700" fill="#F5CA6E">reservations</text>
+      <text x="202" y="20" font-size="10.5" fill="#F3DEC0">Concurrency Lock</text>
+      <text x="12" y="48" font-size="11.5" fill="#F5CA6E">PK  id : Int (AI)</text>
+      <text x="12" y="66" font-size="11.5" fill="#7DE0B4">FK  classroom_id → classrooms.id (RESTRICT)</text>
+      <text x="12" y="84" font-size="11.5" fill="#F5CA6E">UQ  active_classroom_id → classrooms.id</text>
+      <text x="12" y="102" font-size="11.5" fill="#7DE0B4">FK  teacher_id → users.id (RESTRICT)</text>
+      <text x="12" y="120" font-size="11.5" fill="#9BB6CE">FK  intervened_by_id → users.id (SET NULL)</text>
+      <text x="12" y="138" font-size="11.5" fill="#D5E3EE">    status : ACTIVE | RELEASED | CANCELLED</text>
+      <text x="12" y="156" font-size="11.5" fill="#9BB6CE">    notes · intervention_reason · timestamps</text>
+      <text x="12" y="176" font-size="10.5" fill="#F5CA6E">CHECK chk_reservations_active_classroom:</text>
+      <text x="12" y="191" font-size="10.5" fill="#D5E3EE">ACTIVE ⇒ active_classroom_id = classroom_id</text>
+    </g>
+
+    <!-- 4. classrooms (top-right) -->
+    <g transform="translate(856, 94)">
+      <rect width="268" height="210" rx="8" fill="#10253D" stroke="#289468" stroke-width="1.5"/>
+      <rect width="268" height="30" rx="8" fill="#144439"/>
+      <text x="12" y="20" font-size="12.5" font-weight="700" fill="#D6F0E4">classrooms</text>
+      <text x="212" y="20" font-size="10.5" fill="#7DE0B4">InnoDB</text>
+      <text x="12" y="48" font-size="11.5" fill="#F5CA6E">PK  id : Int (AI)</text>
+      <text x="12" y="66" font-size="11.5" fill="#F5CA6E">UQ  (building, room_number)</text>
+      <text x="12" y="84" font-size="11.5" fill="#D5E3EE">    floor : VarChar(20)?</text>
+      <text x="12" y="102" font-size="11.5" fill="#D5E3EE">    capacity · chairs · computers</text>
+      <text x="12" y="120" font-size="11.5" fill="#D5E3EE">    has_projector · has_blackboard</text>
+      <text x="12" y="138" font-size="11.5" fill="#9BB6CE">    other_equipment (Text)</text>
+      <text x="12" y="156" font-size="11.5" fill="#7DE0B4">    condition : EXCELLENT..POOR</text>
+      <text x="12" y="174" font-size="11.5" fill="#7DE0B4">    operational_status (OPERATIONAL |</text>
+      <text x="26" y="190" font-size="11" fill="#7DE0B4">UNDER_MAINTENANCE | OUT_OF_SERVICE)</text>
+    </g>
+
+    <!-- 5. equipment_reports (middle-center) -->
+    <g transform="translate(414, 326)">
+      <rect width="316" height="148" rx="8" fill="#10253D" stroke="#28537A" stroke-width="1.4"/>
+      <rect width="316" height="30" rx="8" fill="#143354"/>
+      <text x="12" y="20" font-size="12.5" font-weight="700" fill="#D4E6F5">equipment_reports</text>
+      <text x="12" y="48" font-size="11.5" fill="#F5CA6E">PK  id : Int (AI)</text>
+      <text x="12" y="66" font-size="11.5" fill="#7DE0B4">FK  classroom_id → classrooms.id (RESTRICT)</text>
+      <text x="12" y="84" font-size="11.5" fill="#7DE0B4">FK  reported_by_id · reviewed_by_id</text>
+      <text x="12" y="102" font-size="11.5" fill="#D5E3EE">    equipment_item · issue_type</text>
+      <text x="12" y="120" font-size="11.5" fill="#D5E3EE">    status : OPEN | ACKNOWLEDGED | RESOLVED</text>
+      <text x="12" y="138" font-size="10.5" fill="#8FAFC9">    admin_notes · reviewed_at</text>
+    </g>
+
+    <!-- 6. maintenance_records (middle-right) -->
+    <g transform="translate(844, 358)">
+      <rect width="280" height="162" rx="8" fill="#10253D" stroke="#D9731A" stroke-width="1.4"/>
+      <rect width="280" height="30" rx="8" fill="#3A2414"/>
+      <text x="12" y="20" font-size="12.5" font-weight="700" fill="#F7C79B">maintenance_records</text>
+      <text x="12" y="48" font-size="11.5" fill="#F5CA6E">PK  id : Int (AI)</text>
+      <text x="12" y="66" font-size="11.5" fill="#7DE0B4">FK  classroom_id → classrooms.id (RESTRICT)</text>
+      <text x="12" y="84" font-size="11.5" fill="#7DE0B4">FK  reported_by_id → users.id (RESTRICT)</text>
+      <text x="12" y="102" font-size="11.5" fill="#D5E3EE">    title · description · assigned_to</text>
+      <text x="12" y="120" font-size="11.5" fill="#D5E3EE">    status : REPORTED | IN_PROGRESS | RESOLVED</text>
+      <text x="12" y="138" font-size="11.5" fill="#F7C79B">    is_blocking · flagged_during_active</text>
+      <text x="12" y="153" font-size="10.5" fill="#8FAFC9">    resolution_notes · resolved_at</text>
+    </g>
+
+    <!-- 7. audit_logs (bottom-center) -->
+    <g transform="translate(414, 500)">
+      <rect width="316" height="142" rx="8" fill="#10253D" stroke="#289468" stroke-width="1.4"/>
+      <rect width="316" height="30" rx="8" fill="#144439"/>
+      <text x="12" y="20" font-size="12.5" font-weight="700" fill="#D6F0E4">audit_logs</text>
+      <text x="200" y="20" font-size="10.5" fill="#7DE0B4">Append-Only</text>
+      <text x="12" y="48" font-size="11.5" fill="#F5CA6E">PK  id : Int (AI)</text>
+      <text x="12" y="66" font-size="11.5" fill="#9BB6CE">FK  actor_id → users.id (SET NULL)</text>
+      <text x="12" y="84" font-size="11.5" fill="#9BB6CE">FK  classroom_id → classrooms.id (SET NULL)</text>
+      <text x="12" y="102" font-size="11.5" fill="#D5E3EE">    action · entity_type · entity_id</text>
+      <text x="12" y="120" font-size="11.5" fill="#9BB6CE">    details (JSON) · ip_address · created_at</text>
+      <text x="12" y="134" font-size="10.5" fill="#8FAFC9">IDX (entity_type, entity_id) · (classroom_id, created_at)</text>
+    </g>
+
+    <!-- Legend Card (bottom-right / bottom-left) -->
+    <g transform="translate(36, 512)">
+      <rect width="320" height="130" rx="8" fill="#0C1E31" stroke="#1E3C5C"/>
+      <text x="14" y="24" font-size="12" font-weight="700" fill="#E8F1F8">Data Integrity Highlights</text>
+      <text x="14" y="46" font-size="11.5" fill="#B5D1C8">1. Unique active_classroom_id prevents double-booking</text>
+      <text x="14" y="65" font-size="11.5" fill="#B5D1C8">2. CHECK enforces ACTIVE vs RELEASED/CANCELLED nulling</text>
+      <text x="14" y="84" font-size="11.5" fill="#B5D1C8">3. ON DELETE RESTRICT guards rooms with history</text>
+      <text x="14" y="103" font-size="11.5" fill="#B5D1C8">4. Session cleanup touches only sessions, never audit_logs</text>
+    </g>
+  </g>
+</svg>

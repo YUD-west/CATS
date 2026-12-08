@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="cats-banner-title cats-banner-desc">
+  <title id="cats-banner-title">CATS — Classroom Availability Tracking System</title>
+  <desc id="cats-banner-desc">Ambo University Woliso Campus classroom availability tracking, reservation, maintenance, and 3D explorer system banner in deep navy and forest green.</desc>
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09192B"/>
+      <stop offset="58%" stop-color="#0F2742"/>
+      <stop offset="100%" stop-color="#0E3B33"/>
+    </linearGradient>
+    <linearGradient id="accent-bar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1B6B4A"/>
+      <stop offset="65%" stop-color="#289468"/>
+      <stop offset="100%" stop-color="#C58B14"/>
+    </linearGradient>
+    <linearGradient id="block-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#289468"/>
+      <stop offset="100%" stop-color="#1B6B4A"/>
+    </linearGradient>
+    <linearGradient id="block-left" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#164A3E"/>
+      <stop offset="100%" stop-color="#0D312C"/>
+    </linearGradient>
+    <linearGradient id="block-right" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1A3E63"/>
+      <stop offset="100%" stop-color="#102945"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1E4268" stroke-width="0.8" stroke-opacity="0.32"/>
+    </pattern>
+  </defs>
+
+  <!-- Canvas background -->
+  <rect width="1200" height="320" rx="16" fill="url(#bg-grad)"/>
+  <rect width="1200" height="320" rx="16" fill="url(#grid)"/>
+
+  <!-- Top & bottom accent rules -->
+  <rect x="0" y="0" width="1200" height="5" rx="2.5" fill="url(#accent-bar)"/>
+  <rect x="64" y="264" width="160" height="3" rx="1.5" fill="#289468" opacity="0.85"/>
+
+  <!-- Left Editorial Identity -->
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+    <!-- University Eyebrow Pill -->
+    <rect x="64" y="48" width="292" height="28" rx="14" fill="#133454" stroke="#289468" stroke-width="1"/>
+    <circle cx="82" cy="62" r="4" fill="#289468"/>
+    <text x="96" y="66.5" font-size="11.5" font-weight="700" letter-spacing="1.6" fill="#CBE3DA">AMBO UNIVERSITY · WOLISO CAMPUS</text>
+
+    <!-- Main Brand Title -->
+    <text x="64" y="138" font-size="62" font-weight="800" letter-spacing="1.5" fill="#F4F8FB">CATS</text>
+    <text x="236" y="135" font-size="24" font-weight="600" fill="#8FB8D8">/ Classroom Availability Tracking System</text>
+
+    <!-- Concise Technical Summary -->
+    <text x="64" y="182" font-size="16.5" font-weight="400" fill="#B9CEE0">
+      Single source of truth for live campus room status, concurrency-safe teacher reservations,
+    </text>
+    <text x="64" y="206" font-size="16.5" font-weight="400" fill="#B9CEE0">
+      equipment &amp; maintenance triage, immutable audit logs, and interactive 3D campus navigation.
+    </text>
+
+    <!-- Status Legend Strip (matches campus3d.js colors) -->
+    <g transform="translate(64, 232)" font-size="12" font-weight="600" fill="#D5E3EE">
+      <circle cx="6" cy="6" r="5" fill="#1B6B4A"/>
+      <text x="18" y="10">AVAILABLE</text>
+
+      <circle cx="116" cy="6" r="5" fill="#C58B14"/>
+      <text x="128" y="10">RESERVED</text>
+
+      <circle cx="222" cy="6" r="5" fill="#D9731A"/>
+      <text x="234" y="10">UNDER MAINTENANCE</text>
+
+      <circle cx="386" cy="6" r="5" fill="#8B2E3B"/>
+      <text x="398" y="10">OUT OF SERVICE</text>
+    </g>
+  </g>
+
+  <!-- Right Geometric Isometric 3D Classroom & Campus Motif -->
+  <g transform="translate(968, 58)">
+    <!-- Soft backdrop glow -->
+    <circle cx="90" cy="102" r="102" fill="#1B6B4A" opacity="0.14"/>
+    <circle cx="90" cy="102" r="76" fill="#163E64" opacity="0.24"/>
+
+    <!-- Isometric multi-floor academic block -->
+    <!-- Ground Floor -->
+    <polygon points="90,118 168,158 90,198 12,158" fill="#133454" stroke="#2D5A82" stroke-width="1.2"/>
+    <polygon points="12,158 90,198 90,224 12,184" fill="url(#block-left)" stroke="#26735B" stroke-width="1"/>
+    <polygon points="168,158 90,198 90,224 168,184" fill="url(#block-right)" stroke="#2D5A82" stroke-width="1"/>
+
+    <!-- Floor 1 -->
+    <polygon points="90,78 168,118 90,158 12,118" fill="#153B5E" stroke="#289468" stroke-width="1.2"/>
+    <polygon points="12,118 90,158 90,184 12,144" fill="url(#block-left)" stroke="#289468" stroke-width="1"/>
+    <polygon points="168,118 90,158 90,184 168,144" fill="url(#block-right)" stroke="#2D5A82" stroke-width="1"/>
+
+    <!-- Floor 2 (top roof + live pins) -->
+    <polygon points="90,34 168,74 90,114 12,74" fill="url(#block-top)" stroke="#68CBA0" stroke-width="1.4"/>
+    <polygon points="12,74 90,114 90,140 12,100" fill="#15533C" stroke="#36A577" stroke-width="1"/>
+    <polygon points="168,74 90,114 90,140 168,100" fill="#12304F" stroke="#3670A3" stroke-width="1"/>
+
+    <!-- Room status pins on building -->
+    <circle cx="90" cy="70" r="6.5" fill="#F4F8FB" stroke="#1B6B4A" stroke-width="2.5"/>
+    <circle cx="56" cy="86" r="5.5" fill="#C58B14" stroke="#0B1E33" stroke-width="1.8"/>
+    <circle cx="126" cy="86" r="5.5" fill="#1B6B4A" stroke="#0B1E33" stroke-width="1.8"/>
+    <circle cx="90" cy="130" r="5" fill="#D9731A" stroke="#0B1E33" stroke-width="1.5"/>
+    <circle cx="48" cy="154" r="5" fill="#1B6B4A" stroke="#0B1E33" stroke-width="1.5"/>
+    <circle cx="132" cy="154" r="5" fill="#C58B14" stroke="#0B1E33" stroke-width="1.5"/>
+  </g>
+</svg>

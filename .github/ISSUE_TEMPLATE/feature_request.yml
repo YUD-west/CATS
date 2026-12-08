@@ -1,0 +1,31 @@
+name: Feature Request
+description: Propose a practical improvement aligned with CATS architecture and classroom workflows.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What operational or technical problem does this solve for instructors or campus administrators?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the proposed API, database, or UI change while preserving the Vanilla JS / Express / Prisma / MySQL architecture.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Primary Area
+      options:
+        - Backend API & Auth
+        - Database & Prisma Migrations
+        - Frontend UI & Accessibility
+        - 3D Campus / Classroom Interior
+        - Operations & CI
+    validations:
+      required: true

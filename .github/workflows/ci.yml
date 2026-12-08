@@ -1,0 +1,73 @@
+name: CATS CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Static Checks & cats_test Integration Suite
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_test_root_password
+          MYSQL_DATABASE: cats_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -u root -pci_test_root_password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      NODE_ENV: test
+      PORT: 4000
+      CORS_ORIGIN: http://localhost:4000
+      TRUST_PROXY: false
+      DATABASE_URL: mysql://root:ci_test_root_password@127.0.0.1:3306/cats_db_unused
+      DATABASE_URL_TEST: mysql://root:ci_test_root_password@127.0.0.1:3306/cats_test
+      JWT_SECRET: ci_ephemeral_signing_key_minimum_32_characters_long_0001
+      JWT_EXPIRES_IN: 8h
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend-setup/package-lock.json
+
+      - name: Install backend and frontend verification dependencies
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix frontend-setup
+
+      - name: Verify frontend JavaScript syntax
+        run: |
+          for f in frontend/assets/js/*.js; do
+            node --check "$f"
+          done
+
+      - name: Verify frontend CSP and local assets
+        run: npm run verify --prefix frontend-setup -- ../frontend
+
+      - name: Generate Prisma client and deploy schema to cats_test
+        working-directory: backend
+        run: |
+          npx prisma generate
+          DATABASE_URL="$DATABASE_URL_TEST" npx prisma migrate deploy
+
+      - name: Run automated backend and integration tests (cats_test)
+        working-directory: backend
+        run: npm test

@@ -1,0 +1,48 @@
+name: Bug Report
+description: Report unexpected behavior, UI regressions, API bugs, or 3D scene issues in CATS.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting an issue in CATS. Please avoid sharing real passwords, `.env` secrets, or private user data. For security vulnerabilities, see `SECURITY.md`.
+  - type: dropdown
+    id: role
+    attributes:
+      label: User Role Context
+      options:
+        - ADMIN
+        - TEACHER
+        - Unauthenticated
+        - CLI / Setup
+    validations:
+      required: true
+  - type: input
+    id: page_or_endpoint
+    attributes:
+      label: Affected Page or API Endpoint
+      placeholder: "e.g., /campus-explorer.html or POST /api/reservations"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Navigate to '...'
+        2. Click '...'
+        3. Observe error
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "OS, Node.js version, MySQL 8 version, Browser & viewport"
