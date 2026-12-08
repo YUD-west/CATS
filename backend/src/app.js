@@ -1,0 +1,72 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import cookieParser from 'cookie-parser';
+import express from 'express';
+import { env } from './config/env.js';
+import { prisma } from './config/prisma.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { corsMiddleware, csrfOriginGuard, securityHeaders } from './middleware/security.js';
+import { createAuthRouter } from './routes/authRoutes.js';
+import classroomRoutes from './routes/classroomRoutes.js';
+import dashboardRoutes from './routes/dashboardRoutes.js';
+import equipmentReportRoutes from './routes/equipmentReportRoutes.js';
+import historyRoutes from './routes/historyRoutes.js';
+import maintenanceRoutes from './routes/maintenanceRoutes.js';
+import reservationRoutes from './routes/reservationRoutes.js';
+import userRoutes from './routes/userRoutes.js';
+import { NotFoundError } from './utils/errors.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+export function createApp({ trustProxy = env.TRUST_PROXY } = {}) {
+  const app = express();
+
+  app.set('trust proxy', trustProxy);
+  app.use(securityHeaders);
+  app.use(corsMiddleware);
+  app.use(cookieParser());
+  app.use(express.json({ limit: '1mb' }));
+  app.use('/api', csrfOriginGuard);
+
+  app.get('/api/health', async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return res.status(200).json({ status: 'ok', database: 'connected' });
+    } catch {
+      return res.status(503).json({ status: 'degraded', database: 'unavailable' });
+    }
+  });
+
+  app.use('/api/auth', createAuthRouter());
+  app.use('/api/dashboard', dashboardRoutes);
+  app.use('/api/classrooms', classroomRoutes);
+  app.use('/api/reservations', reservationRoutes);
+  app.use('/api/maintenance', maintenanceRoutes);
+  app.use('/api/equipment-reports', equipmentReportRoutes);
+  app.use('/api/history', historyRoutes);
+  app.use('/api/users', userRoutes);
+
+  // Never serve markdown or internal documentation files from the public webroot.
+  app.use((req, res, next) => {
+    if (req.path.toLowerCase().endsWith('.md')) {
+      return res.status(404).type('text/plain').send('Not Found');
+    }
+    return next();
+  });
+
+  app.use(
+    express.static(path.join(__dirname, '../../frontend'), {
+      dotfiles: 'ignore'
+    })
+  );
+
+  app.use('/api', (_req, _res, next) => {
+    next(new NotFoundError('API endpoint not found'));
+  });
+
+  app.use(errorHandler);
+  return app;
+}
+
+const app = createApp();
+export default app;

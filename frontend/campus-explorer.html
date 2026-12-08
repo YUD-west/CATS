@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CATS — Campus Explorer · Ambo University Woliso Campus</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body class="app">
+  <header class="top" id="top"></header>
+  <main class="layout">
+    <section class="stage" id="stage" aria-label="3D campus and building viewer">
+      <canvas id="c"></canvas>
+      <div class="intro" id="intro">
+        <div>
+          <p class="eyebrow">Welcome to</p>
+          <h1>AMBO UNIVERSITY</h1>
+          <h2>WOLISO CAMPUS</h2>
+          <p>CATS · Classroom Availability Tracking System</p>
+          <div class="row">
+            <button class="btn primary" id="enter" type="button">Enter campus</button>
+            <button class="btn" id="skipintro" type="button">Skip intro</button>
+          </div>
+        </div>
+      </div>
+      <div id="nogl" class="notice" hidden>3D rendering is not available on this device. Use the room list to browse classrooms.</div>
+      <div class="bar modes" id="modes">
+        <button class="btn on" data-mode="full" type="button">Building</button>
+        <button class="btn" data-mode="floor" type="button">Floor</button>
+        <button class="btn" data-mode="exploded" type="button">Exploded</button>
+        <button class="btn" id="replay" type="button">Replay entrance</button>
+        <button class="btn" id="openRefs" type="button">Campus photos</button>
+        <button class="btn primary" id="browse" type="button">Room interiors</button>
+      </div>
+      <div class="bar floors" id="floors" aria-label="Floors"></div>
+      <div class="bar cam">
+        <button class="btn" data-cam="in" aria-label="Zoom in" type="button">+</button>
+        <button class="btn" data-cam="out" aria-label="Zoom out" type="button">−</button>
+        <button class="btn" data-cam="top" type="button">Top</button>
+        <button class="btn" data-cam="ground" type="button">Ground</button>
+        <button class="btn" data-cam="reset" type="button">Reset</button>
+        <button class="btn" id="fs" type="button">Fullscreen</button>
+      </div>
+      <div class="hud" id="hud"></div>
+      <div class="journey" id="journey">
+        <span>AMBO UNIVERSITY → WOLISO CAMPUS — NEW CLASSROOMS</span>
+        <button class="btn primary" id="skip" type="button">Skip</button>
+      </div>
+      <p class="geo-note">Provisional 3D shape and marker positions are illustrative. Room data is live from CATS.</p>
+    </section>
+
+    <aside class="side">
+      <form id="filterForm" class="filters">
+        <label class="full">Building
+          <select id="bld" name="building"></select>
+        </label>
+        <label>Status
+          <select id="st" name="status">
+            <option value="">All</option>
+            <option value="AVAILABLE">Available</option>
+            <option value="RESERVED">Reserved</option>
+            <option value="UNDER_MAINTENANCE">Under maintenance</option>
+            <option value="OUT_OF_SERVICE">Out of service</option>
+          </select>
+        </label>
+        <label>Room #
+          <input id="q" name="roomNumber" type="search" placeholder="Room number" maxlength="30">
+        </label>
+        <label>Min capacity
+          <input id="minCap" name="minCapacity" type="number" min="0" placeholder="Any">
+        </label>
+        <label>Min chairs
+          <input id="minChairs" name="minChairs" type="number" min="0" placeholder="Any">
+        </label>
+        <label>Min computers
+          <input id="minComp" name="minComputers" type="number" min="0" placeholder="Any">
+        </label>
+        <label>Condition
+          <select id="cond" name="condition">
+            <option value="">Any</option>
+            <option value="EXCELLENT">Excellent</option>
+            <option value="GOOD">Good</option>
+            <option value="FAIR">Fair</option>
+            <option value="POOR">Poor</option>
+          </select>
+        </label>
+        <label>Projector
+          <select id="proj" name="hasProjector">
+            <option value="">Any</option>
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </select>
+        </label>
+        <label>Blackboard
+          <select id="bb" name="hasBlackboard">
+            <option value="">Any</option>
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </select>
+        </label>
+        <div class="row full">
+          <button class="btn primary sm" type="submit">Apply filters</button>
+          <button class="btn sm" type="button" id="resetFilters">Reset</button>
+        </div>
+      </form>
+
+      <div class="stats" id="stats"></div>
+      <div id="state" class="muted small" role="status">Loading classrooms…</div>
+      <ul class="rooms" id="rooms"></ul>
+      <div class="row" id="pager" hidden>
+        <button class="btn sm" id="pvPage" type="button">Previous</button>
+        <span class="muted small" id="pgInfo"></span>
+        <button class="btn sm" id="nxPage" type="button">Next</button>
+      </div>
+      <section class="drawer" id="drawer" hidden aria-live="polite"></section>
+    </aside>
+  </main>
+
+  <dialog id="refDlg" class="wide">
+    <div class="page-head">
+      <h2>Ambo University · Woliso Campus Reference Views</h2>
+      <button class="btn sm" id="closeRefs" type="button">Close</button>
+    </div>
+    <p class="muted small">Reference photography used to guide the 3D entrance and academic building scene. (Aerial View #2 was not supplied.)</p>
+    <div class="ref-grid">
+      <div class="ref-card">
+        <img src="assets/images/woliso-main-gate.jpg" alt="Ambo University Woliso Campus main gate">
+        <p>University Main Gate</p>
+      </div>
+      <div class="ref-card">
+        <img src="assets/images/woliso-gate-render.jpg" alt="Woliso Campus gate 3D reference">
+        <p>Main Gate 3D Reference</p>
+      </div>
+      <div class="ref-card">
+        <img src="assets/images/woliso-academic-building.jpg" alt="Woliso Campus academic building">
+        <p>New Classrooms Academic Building</p>
+      </div>
+      <div class="ref-card">
+        <img src="assets/images/woliso-campus-aerial-1.jpg" alt="Woliso Campus aerial view">
+        <p>Aerial Campus View #1</p>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="assets/js/explorer.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "cats-frontend-setup",
+  "private": true,
+  "type": "module",
+  "description": "One-time tooling for the CATS frontend (kept outside frontend/ so it is never served).",
+  "scripts": {
+    "setup": "node install-vendor.mjs",
+    "verify": "node verify-frontend.mjs"
+  },
+  "devDependencies": { "three": "0.160.0" }
+}

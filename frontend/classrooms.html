@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CATS — Classrooms · Ambo University Woliso Campus</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body class="app">
+  <header class="top" id="top"></header>
+  <main class="page">
+    <div class="page-head">
+      <h1>Classrooms</h1>
+      <div class="row" id="headActions"></div>
+    </div>
+
+    <section class="panel">
+      <form id="filterForm" class="filter-bar">
+        <label>Building
+          <input name="building" placeholder="e.g. New Classrooms" maxlength="80">
+        </label>
+        <label>Room #
+          <input name="roomNumber" placeholder="e.g. NC-001" maxlength="30">
+        </label>
+        <label>Status
+          <select name="status">
+            <option value="">All</option>
+            <option value="AVAILABLE">Available</option>
+            <option value="RESERVED">Reserved</option>
+            <option value="UNDER_MAINTENANCE">Under maintenance</option>
+            <option value="OUT_OF_SERVICE">Out of service</option>
+          </select>
+        </label>
+        <label>Min Capacity
+          <input name="minCapacity" type="number" min="0" placeholder="0">
+        </label>
+        <label>Min Chairs
+          <input name="minChairs" type="number" min="0" placeholder="0">
+        </label>
+        <label>Min Computers
+          <input name="minComputers" type="number" min="0" placeholder="0">
+        </label>
+        <label>Projector
+          <select name="hasProjector">
+            <option value="">Any</option>
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </select>
+        </label>
+        <label>Blackboard
+          <select name="hasBlackboard">
+            <option value="">Any</option>
+            <option value="true">Yes</option>
+            <option value="false">No</option>
+          </select>
+        </label>
+        <label>Condition
+          <select name="condition">
+            <option value="">Any</option>
+            <option value="EXCELLENT">Excellent</option>
+            <option value="GOOD">Good</option>
+            <option value="FAIR">Fair</option>
+            <option value="POOR">Poor</option>
+          </select>
+        </label>
+        <div class="row">
+          <button class="btn primary" type="submit">Filter</button>
+          <button class="btn" type="button" id="resetFilters">Reset</button>
+        </div>
+      </form>
+    </section>
+
+    <div id="root"><div class="state">Loading…</div></div>
+  </main>
+
+  <dialog id="roomDlg">
+    <form id="roomForm">
+      <h2 id="roomDlgTitle">Add Classroom</h2>
+      <div class="form-grid">
+        <label>Building *
+          <input name="building" required maxlength="80">
+        </label>
+        <label>Room Number *
+          <input name="roomNumber" required maxlength="30">
+        </label>
+        <label>Floor
+          <input name="floor" maxlength="20" placeholder="0 = Ground, 1, 2...">
+        </label>
+        <label>Condition
+          <select name="condition">
+            <option value="EXCELLENT">EXCELLENT</option>
+            <option value="GOOD" selected>GOOD</option>
+            <option value="FAIR">FAIR</option>
+            <option value="POOR">POOR</option>
+          </select>
+        </label>
+        <label>Capacity *
+          <input name="capacity" type="number" min="1" max="5000" required>
+        </label>
+        <label>Chairs Count *
+          <input name="chairsCount" type="number" min="0" max="5000" required>
+        </label>
+        <label>Computers Count
+          <input name="computersCount" type="number" min="0" max="2000" value="0">
+        </label>
+        <div class="row">
+          <label class="chk"><input type="checkbox" name="hasProjector">Projector</label>
+          <label class="chk"><input type="checkbox" name="hasBlackboard" checked>Blackboard</label>
+        </div>
+        <label class="full">Other Equipment
+          <textarea name="otherEquipment" rows="2" maxlength="2000"></textarea>
+        </label>
+      </div>
+      <p id="roomErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit" id="roomSubmit">Save</button>
+        <button class="btn" type="button" id="roomCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="statusDlg">
+    <form id="statusForm">
+      <h2>Classroom Operational Status</h2>
+      <p id="statusTargetLabel" class="muted small"></p>
+      <label>Operational Status
+        <select name="operationalStatus" required>
+          <option value="OPERATIONAL">OPERATIONAL</option>
+          <option value="UNDER_MAINTENANCE">UNDER_MAINTENANCE</option>
+          <option value="OUT_OF_SERVICE">OUT_OF_SERVICE</option>
+        </select>
+      </label>
+      <label>Reason / Audit Note
+        <textarea name="reason" rows="3" maxlength="500" placeholder="Optional reason recorded in audit log"></textarea>
+      </label>
+      <p id="statusErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Update Status</button>
+        <button class="btn" type="button" id="statusCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="detailDlg">
+    <div id="detailContent"></div>
+  </dialog>
+
+  <dialog id="reserveDlg">
+    <form id="reserveForm">
+      <h2>Reserve Classroom</h2>
+      <p id="reserveTargetLabel" class="muted small"></p>
+      <label>Reservation notes (optional)
+        <textarea name="notes" rows="3" maxlength="1000" placeholder="Optional course or session purpose"></textarea>
+      </label>
+      <p id="reserveErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Confirm Reservation</button>
+        <button class="btn" type="button" id="reserveCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="assets/js/classrooms.js"></script>
+</body>
+</html>

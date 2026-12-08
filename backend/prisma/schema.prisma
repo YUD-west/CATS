@@ -1,0 +1,213 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  TEACHER
+}
+
+enum ClassroomCondition {
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+}
+
+enum OperationalStatus {
+  OPERATIONAL
+  UNDER_MAINTENANCE
+  OUT_OF_SERVICE
+}
+
+enum ReservationStatus {
+  ACTIVE
+  RELEASED
+  CANCELLED
+}
+
+enum MaintenanceStatus {
+  REPORTED
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum EquipmentIssueType {
+  DAMAGED
+  MISSING
+  MALFUNCTIONING
+  OTHER
+}
+
+enum EquipmentReportStatus {
+  OPEN
+  ACKNOWLEDGED
+  RESOLVED
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  fullName     String   @map("full_name") @db.VarChar(120)
+  email        String   @unique @db.VarChar(191)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole
+  department   String?  @db.VarChar(100)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  sessions                 Session[]
+  reservations             Reservation[]       @relation("TeacherReservations")
+  interventions            Reservation[]       @relation("AdminInterventions")
+  maintenanceReports       MaintenanceRecord[]
+  equipmentReports         EquipmentReport[]   @relation("ReporterEquipmentReports")
+  reviewedEquipmentReports EquipmentReport[]   @relation("ReviewerEquipmentReports")
+  auditLogs                AuditLog[]
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model Session {
+  id               String    @id @db.VarChar(36)
+  userId           Int       @map("user_id")
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  revocationReason String?   @map("revocation_reason") @db.VarChar(80)
+  ipAddress        String?   @map("ip_address") @db.VarChar(45)
+  userAgent        String?   @map("user_agent") @db.VarChar(255)
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model Classroom {
+  id                Int                @id @default(autoincrement())
+  roomNumber        String             @map("room_number") @db.VarChar(30)
+  building          String             @db.VarChar(80)
+  floor             String?            @db.VarChar(20)
+  capacity          Int
+  chairsCount       Int                @map("chairs_count")
+  computersCount    Int                @default(0) @map("computers_count")
+  hasProjector      Boolean            @default(false) @map("has_projector")
+  hasBlackboard     Boolean            @default(true) @map("has_blackboard")
+  otherEquipment    String?            @map("other_equipment") @db.Text
+  condition         ClassroomCondition @default(GOOD)
+  operationalStatus OperationalStatus  @default(OPERATIONAL) @map("operational_status")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  reservations       Reservation[]       @relation("ClassroomReservations")
+  activeReservation  Reservation?        @relation("ActiveClassroomReservation")
+  maintenanceRecords MaintenanceRecord[]
+  equipmentReports   EquipmentReport[]
+  auditLogs          AuditLog[]
+
+  @@unique([building, roomNumber])
+  @@index([operationalStatus])
+  @@index([building])
+  @@index([capacity])
+  @@index([chairsCount])
+  @@map("classrooms")
+}
+
+model Reservation {
+  id                 Int               @id @default(autoincrement())
+  classroomId        Int               @map("classroom_id")
+  teacherId          Int               @map("teacher_id")
+  activeClassroomId  Int?              @unique(map: "uq_reservations_active_classroom") @map("active_classroom_id")
+  status             ReservationStatus @default(ACTIVE)
+  notes              String?           @db.Text
+  interventionReason String?           @map("intervention_reason") @db.Text
+  intervenedById     Int?              @map("intervened_by_id")
+  reservedAt         DateTime          @default(now()) @map("reserved_at")
+  releasedAt         DateTime?         @map("released_at")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  classroom       Classroom  @relation("ClassroomReservations", fields: [classroomId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  activeClassroom Classroom? @relation("ActiveClassroomReservation", fields: [activeClassroomId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  teacher         User       @relation("TeacherReservations", fields: [teacherId], references: [id], onDelete: Restrict)
+  intervenedBy    User?      @relation("AdminInterventions", fields: [intervenedById], references: [id], onDelete: SetNull)
+
+  @@index([teacherId, status])
+  @@index([classroomId, status])
+  @@index([reservedAt])
+  @@map("reservations")
+}
+
+model MaintenanceRecord {
+  id                             Int               @id @default(autoincrement())
+  classroomId                    Int               @map("classroom_id")
+  reportedById                   Int               @map("reported_by_id")
+  assignedTo                     String?           @map("assigned_to") @db.VarChar(120)
+  title                          String            @db.VarChar(160)
+  description                    String            @db.Text
+  status                         MaintenanceStatus @default(REPORTED)
+  isBlocking                     Boolean           @default(true) @map("is_blocking")
+  resolutionNotes                String?           @map("resolution_notes") @db.Text
+  flaggedDuringActiveReservation Boolean           @default(false) @map("flagged_during_active_reservation")
+  reportedAt                     DateTime          @default(now()) @map("reported_at")
+  resolvedAt                     DateTime?         @map("resolved_at")
+  createdAt                      DateTime          @default(now()) @map("created_at")
+  updatedAt                      DateTime          @updatedAt @map("updated_at")
+
+  classroom  Classroom @relation(fields: [classroomId], references: [id], onDelete: Restrict)
+  reportedBy User      @relation(fields: [reportedById], references: [id], onDelete: Restrict)
+
+  @@index([classroomId, status, isBlocking])
+  @@index([status, reportedAt])
+  @@map("maintenance_records")
+}
+
+model EquipmentReport {
+  id            Int                   @id @default(autoincrement())
+  classroomId   Int                   @map("classroom_id")
+  reportedById  Int                   @map("reported_by_id")
+  equipmentItem String                @map("equipment_item") @db.VarChar(100)
+  issueType     EquipmentIssueType    @map("issue_type")
+  description   String                @db.Text
+  status        EquipmentReportStatus @default(OPEN)
+  adminNotes    String?               @map("admin_notes") @db.Text
+  reviewedById  Int?                  @map("reviewed_by_id")
+  reviewedAt    DateTime?             @map("reviewed_at")
+  createdAt     DateTime              @default(now()) @map("created_at")
+  updatedAt     DateTime              @updatedAt @map("updated_at")
+
+  classroom  Classroom @relation(fields: [classroomId], references: [id], onDelete: Restrict)
+  reportedBy User      @relation("ReporterEquipmentReports", fields: [reportedById], references: [id], onDelete: Restrict)
+  reviewedBy User?     @relation("ReviewerEquipmentReports", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([classroomId, status])
+  @@index([reportedById])
+  @@map("equipment_reports")
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  actorId     Int?     @map("actor_id")
+  classroomId Int?     @map("classroom_id")
+  action      String   @db.VarChar(80)
+  entityType  String   @map("entity_type") @db.VarChar(50)
+  entityId    Int?     @map("entity_id")
+  details     Json?
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor     User?      @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  classroom Classroom? @relation(fields: [classroomId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([classroomId, createdAt])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}

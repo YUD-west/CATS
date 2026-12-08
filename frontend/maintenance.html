@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CATS — Maintenance & Equipment · Ambo University Woliso Campus</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body class="app">
+  <header class="top" id="top"></header>
+  <main class="page">
+    <div class="page-head">
+      <h1>Maintenance &amp; Equipment Reports</h1>
+      <div class="row" id="headActions"></div>
+    </div>
+    <div class="tabs" id="tabs"></div>
+    <section class="panel" id="filtersPanel"></section>
+    <div id="root"><div class="state">Loading…</div></div>
+  </main>
+
+  <dialog id="createMaintDlg">
+    <form id="createMaintForm">
+      <h2>Log Maintenance Record</h2>
+      <label>Classroom *
+        <select name="classroomId" required id="maintClassroomSelect"></select>
+      </label>
+      <label>Problem Title *
+        <input name="title" required minlength="3" maxlength="160">
+      </label>
+      <label>Description *
+        <textarea name="description" required minlength="5" maxlength="3000" rows="3"></textarea>
+      </label>
+      <label>Assigned To (optional)
+        <input name="assignedTo" maxlength="120" placeholder="Technician / Facilities team">
+      </label>
+      <label>Initial Status
+        <select name="status">
+          <option value="REPORTED" selected>REPORTED</option>
+          <option value="IN_PROGRESS">IN_PROGRESS</option>
+        </select>
+      </label>
+      <label class="chk">
+        <input type="checkbox" name="isBlocking" checked>
+        Blocking issue (sets operational classrooms to UNDER_MAINTENANCE; preserves active reservations)
+      </label>
+      <p id="createMaintErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Create Maintenance Record</button>
+        <button class="btn" type="button" id="createMaintCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="editMaintDlg">
+    <form id="editMaintForm">
+      <h2>Update Maintenance Record</h2>
+      <p id="editMaintTarget" class="muted small"></p>
+      <label>Status
+        <select name="status">
+          <option value="REPORTED">REPORTED</option>
+          <option value="IN_PROGRESS">IN_PROGRESS</option>
+          <option value="RESOLVED">RESOLVED</option>
+        </select>
+      </label>
+      <label>Assigned To
+        <input name="assignedTo" maxlength="120">
+      </label>
+      <label>Resolution Notes
+        <textarea name="resolutionNotes" rows="3" maxlength="3000"></textarea>
+      </label>
+      <label class="chk">
+        <input type="checkbox" name="isBlocking">
+        Blocking maintenance (blocks restoring classroom to OPERATIONAL while unresolved)
+      </label>
+      <label>Reason for update / blocking change
+        <input name="reason" maxlength="500" placeholder="Optional audit note">
+      </label>
+      <p class="muted small">Note: Resolving maintenance does not automatically restore a classroom to OPERATIONAL.</p>
+      <p id="editMaintErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Save Update</button>
+        <button class="btn" type="button" id="editMaintCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="createReportDlg">
+    <form id="createReportForm">
+      <h2>Report Equipment Problem</h2>
+      <label>Classroom *
+        <select name="classroomId" required id="reportClassroomSelect"></select>
+      </label>
+      <label>Equipment Item *
+        <input name="equipmentItem" required minlength="2" maxlength="100" placeholder="e.g. Projector, Chairs, Whiteboard">
+      </label>
+      <label>Issue Type *
+        <select name="issueType" required>
+          <option value="DAMAGED">DAMAGED</option>
+          <option value="MISSING">MISSING</option>
+          <option value="MALFUNCTIONING">MALFUNCTIONING</option>
+          <option value="OTHER">OTHER</option>
+        </select>
+      </label>
+      <label>Description *
+        <textarea name="description" required minlength="5" maxlength="2000" rows="3"></textarea>
+      </label>
+      <p id="createReportErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Submit Report</button>
+        <button class="btn" type="button" id="createReportCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="reviewReportDlg">
+    <form id="reviewReportForm">
+      <h2>Review Equipment Report</h2>
+      <p id="reviewReportTarget" class="muted small"></p>
+      <label>Status
+        <select name="status">
+          <option value="OPEN">OPEN</option>
+          <option value="ACKNOWLEDGED">ACKNOWLEDGED</option>
+          <option value="RESOLVED">RESOLVED</option>
+        </select>
+      </label>
+      <label>Admin Notes
+        <textarea name="adminNotes" rows="3" maxlength="2000"></textarea>
+      </label>
+      <p id="reviewReportErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Save Review</button>
+        <button class="btn" type="button" id="reviewReportCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="assets/js/maintenance.js"></script>
+</body>
+</html>

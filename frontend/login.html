@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CATS — Sign in</title><link rel="stylesheet" href="assets/css/styles.css"></head>
+<body class="login-body">
+<main class="login-card" aria-labelledby="t">
+  <div class="brand">CATS</div>
+  <p class="uni-l">AMBO UNIVERSITY · WOLISO CAMPUS</p>
+  <h1 id="t">Classroom Availability Tracking System</h1>
+  <p class="muted">Sign in to enter the campus.</p>
+  <form id="f" novalidate>
+    <label>Email<input id="email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="pw" type="password" autocomplete="current-password" required></label>
+    <p id="err" class="error" role="alert" hidden></p>
+    <button class="btn primary" id="go" type="submit">Sign in</button>
+  </form>
+  <p class="muted small">Accounts are created by an administrator. There is no self-registration.</p>
+</main>
+<script type="module" src="assets/js/login.js"></script>
+</body></html>

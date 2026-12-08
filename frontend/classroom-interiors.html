@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CATS — Classroom Interiors · Ambo University Woliso Campus</title>
+<link rel="stylesheet" href="assets/css/styles.css"><link rel="stylesheet" href="assets/css/interiors.css"></head>
+<body class="app"><header class="top" id="top"></header>
+<main class="int-layout">
+  <section class="stage int-stage" id="stage" aria-label="3D classroom interior">
+    <canvas id="c"></canvas><div class="notice" id="nogl" hidden>3D is not available on this device. Use the room list for details.</div><div class="hud" id="hud"></div>
+  </section>
+  <aside class="side">
+    <label>Building <select id="bld"></select></label>
+    <div id="info"><p class="muted">Loading classrooms…</p></div>
+    <div id="list"></div>
+  </aside>
+</main>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="assets/js/interiors.js"></script>
+</body></html>

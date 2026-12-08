@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CATS — Reservations · Ambo University Woliso Campus</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body class="app">
+  <header class="top" id="top"></header>
+  <main class="page">
+    <h1>Reservations</h1>
+    <section class="panel" id="filtersPanel"></section>
+    <div id="root"><div class="state">Loading…</div></div>
+  </main>
+
+  <dialog id="dlg">
+    <form id="intf">
+      <h2>Administrative intervention</h2>
+      <p class="muted small">This cancels the reservation. A reason (min. 5 characters) is required and is recorded in the audit log.</p>
+      <label>Reason<textarea id="reason" rows="3" minlength="5" required></textarea></label>
+      <p id="ierr" class="error" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Cancel reservation</button>
+        <button class="btn" id="no" type="button">Close</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="detDlg">
+    <div id="detContent"></div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="assets/js/reservations.js"></script>
+</body>
+</html>

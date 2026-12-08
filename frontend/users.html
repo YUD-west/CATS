@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CATS — User Management · Ambo University Woliso Campus</title>
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body class="app">
+  <header class="top" id="top"></header>
+  <main class="page">
+    <div class="page-head">
+      <h1>User Management</h1>
+      <div class="row" id="headActions"></div>
+    </div>
+    <section class="panel" id="filtersPanel" hidden></section>
+    <div id="root"><div class="state">Loading…</div></div>
+  </main>
+
+  <dialog id="createUserDlg">
+    <form id="createUserForm">
+      <h2>Create Account</h2>
+      <label>Full Name *
+        <input name="fullName" required minlength="2" maxlength="120">
+      </label>
+      <label>Email *
+        <input name="email" type="email" required maxlength="191">
+      </label>
+      <label>Password * (min 12 chars, upper, lower, digit)
+        <input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password">
+      </label>
+      <label>Role *
+        <select name="role" id="newUserRole">
+          <option value="TEACHER" selected>TEACHER</option>
+          <option value="ADMIN">ADMIN</option>
+        </select>
+      </label>
+      <label>Department
+        <input name="department" maxlength="100" placeholder="e.g. Computer Science">
+      </label>
+      <div id="adminGrantBox" hidden>
+        <p class="notice">Creating an Administrator requires explicit authorization and your current password.</p>
+        <label class="chk">
+          <input type="checkbox" name="confirmAdminCreation">
+          I explicitly authorize granting Administrator privileges
+        </label>
+        <label>Your Current Admin Password *
+          <input name="currentAdminPassword" type="password" autocomplete="current-password">
+        </label>
+      </div>
+      <p id="createUserErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Create User</button>
+        <button class="btn" type="button" id="createUserCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="editUserDlg">
+    <form id="editUserForm">
+      <h2>Manage User</h2>
+      <p id="editUserLabel" class="muted small"></p>
+      <label>Full Name *
+        <input name="fullName" required minlength="2" maxlength="120">
+      </label>
+      <label>Department
+        <input name="department" maxlength="100">
+      </label>
+      <label>Role
+        <select name="role">
+          <option value="TEACHER">TEACHER</option>
+          <option value="ADMIN">ADMIN</option>
+        </select>
+      </label>
+      <label class="chk">
+        <input type="checkbox" name="isActive">
+        Account Active
+      </label>
+      <p class="notice">Changing role or deactivating an account immediately revokes all active sessions for this user.</p>
+      <p id="editUserErr" class="error small" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" type="submit">Save Changes</button>
+        <button class="btn" type="button" id="editUserCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="assets/js/users.js"></script>
+</body>
+</html>

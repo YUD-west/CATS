@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Environment variables & local secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+
+# Logs & runtime
+logs/
+*.log
+npm-debug.log*
+tmp/
+.tmp/
+
+# Local databases & dumps (do not ignore prisma/migrations/*.sql)
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.dump.sql
+*.bak
+backups/
+dumps/
+
+# Coverage & test artifacts
+coverage/
+.nyc_output/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
