@@ -1,5 +1,5 @@
 import { SESSION_COOKIE_NAME, getSessionCookieOptions } from '../middleware/authenticate.js';
-import { env } from '../config/env.js';
+import { env, isDemoModeEnabled } from '../config/env.js';
 import * as authService from '../services/authService.js';
 
 function clearSessionCookie(res) {
@@ -22,6 +22,22 @@ export async function login(req, res) {
 
   res.cookie(SESSION_COOKIE_NAME, result.token, getSessionCookieOptions());
   res.status(200).json({ user: result.user });
+}
+
+export async function demoStatus(_req, res) {
+  res.status(200).json({ demoMode: isDemoModeEnabled() });
+}
+
+export async function demoLogin(req, res) {
+  const { role } = req.validated.body;
+  const result = await authService.demoLogin({
+    role,
+    ipAddress: req.ip,
+    userAgent: req.get('user-agent')
+  });
+
+  res.cookie(SESSION_COOKIE_NAME, result.token, getSessionCookieOptions());
+  res.status(200).json({ user: result.user, demoMode: true });
 }
 
 export async function logout(req, res) {

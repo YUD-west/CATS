@@ -12,11 +12,17 @@ dotenv.config({ path: envPath, quiet: true });
 const emptyToUndefined = (val) =>
   typeof val === 'string' && val.trim() === '' ? undefined : val;
 
+const booleanFlag = z.preprocess(
+  (val) => val === 'true' || val === true,
+  z.boolean()
+);
+
 const envSchema = z.object({
   NODE_ENV: z.preprocess(
     emptyToUndefined,
     z.enum(['development', 'test', 'production']).default('development')
   ),
+  DEMO_MODE: z.preprocess(emptyToUndefined, booleanFlag.default(false)),
   HOST: z.preprocess(emptyToUndefined, z.string().trim().optional()),
   PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(4000)),
   CORS_ORIGIN: z.preprocess(emptyToUndefined, z.string().min(1).default('http://localhost:4000')),
@@ -190,6 +196,15 @@ export function validateProductionConfig(data) {
 }
 
 validateProductionConfig(parsed.data);
+
+export function isDemoModeEnabled() {
+  if (process.env.DEMO_MODE !== undefined) {
+    const raw = String(process.env.DEMO_MODE).trim().toLowerCase();
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+  }
+  return Boolean(env.DEMO_MODE);
+}
 
 export const env = {
   ...parsed.data,

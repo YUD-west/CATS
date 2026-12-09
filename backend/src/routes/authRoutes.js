@@ -4,7 +4,7 @@ import { authenticate } from '../middleware/authenticate.js';
 import { createLoginRateLimiter } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { changePasswordSchema, loginSchema } from '../validators/schemas.js';
+import { changePasswordSchema, demoLoginSchema, loginSchema } from '../validators/schemas.js';
 
 export function createAuthRouter() {
   const router = Router();
@@ -15,6 +15,12 @@ export function createAuthRouter() {
     loginRateLimiter,
     validate({ body: loginSchema }),
     asyncHandler(authController.login)
+  );
+  router.get('/demo-status', asyncHandler(authController.demoStatus));
+  router.post(
+    '/demo-login',
+    validate({ body: demoLoginSchema }),
+    asyncHandler(authController.demoLogin)
   );
   router.post('/logout', authenticate, asyncHandler(authController.logout));
   router.post('/logout-all', authenticate, asyncHandler(authController.logoutAll));

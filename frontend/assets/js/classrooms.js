@@ -1,5 +1,5 @@
 import { api, errText } from './api.js';
-import { mountShell } from './layout.js';
+import { getDemoMode, mountShell, startDemoSession } from './layout.js';
 import { esc, LBL, toast } from './ui.js';
 
 const root = document.getElementById('root');
@@ -18,6 +18,7 @@ const reserveForm = document.getElementById('reserveForm');
 const reserveErr = document.getElementById('reserveErr');
 
 let user = null;
+let demoEnabled = false;
 const roomEndpoint = () => (user ? '/classrooms' : '/public/classrooms');
 let page = 1;
 let editingId = null;
@@ -188,7 +189,7 @@ async function openDetails(id, showReport = false, statusMsg = '') {
       <div class="row">
         ${isTeacher && c.computedStatus === 'AVAILABLE' ? `<button class="btn primary" type="button" id="detailReserve">Reserve</button>` : ''}
         ${isTeacher && mine ? `<button class="btn" type="button" id="detailRelease">Release my reservation</button>` : ''}
-        ${user ? `<button class="btn" type="button" id="detailReportBtn">Report equipment problem</button>` : `<a class="btn primary" href="login.html">Sign in to reserve or report</a>`}
+        ${user ? `<button class="btn" type="button" id="detailReportBtn">Report equipment problem</button>` : `${demoEnabled ? '<button class="btn" type="button" id="detailDemoTeacher">Try as Teacher (Demo)</button>' : ''}<a class="btn primary" href="login.html">Sign in to reserve or report</a>`}
         <a class="btn primary" href="campus-explorer.html?classroomId=${encodeURIComponent(c.id)}">Open in Campus Explorer</a>
         <a class="btn" href="classroom-interiors.html?classroomId=${encodeURIComponent(c.id)}">View 3D Interior</a>
         <button class="btn" type="button" id="closeDetail">Close</button>
@@ -202,6 +203,9 @@ async function openDetails(id, showReport = false, statusMsg = '') {
       </form>` : ''}
     `;
     document.getElementById('closeDetail')?.addEventListener('click', () => detailDlg.close());
+    document.getElementById('detailDemoTeacher')?.addEventListener('click', () => {
+      startDemoSession('TEACHER').then(() => location.reload()).catch((err) => toast(errText(err), true));
+    });
     document.getElementById('detailReserve')?.addEventListener('click', () => {
       reserveTargetId = c.id;
       document.getElementById('reserveTargetLabel').textContent = `${c.building} · ${c.roomNumber} (Capacity ${c.capacity})`;
@@ -242,6 +246,9 @@ async function openDetails(id, showReport = false, statusMsg = '') {
   } catch (e) {
     detailContent.innerHTML = `<p class="error">${esc(errText(e))}</p><button class="btn" type="button" id="closeDetail">Close</button>`;
     document.getElementById('closeDetail')?.addEventListener('click', () => detailDlg.close());
+    document.getElementById('detailDemoTeacher')?.addEventListener('click', () => {
+      startDemoSession('TEACHER').then(() => location.reload()).catch((err) => toast(errText(err), true));
+    });
   }
 }
 
@@ -361,14 +368,18 @@ statusForm.addEventListener('submit', async (e) => {
   }
 });
 
-mountShell('classrooms.html', { allowGuest: true })
-  .then((u) => {
+Promise.all([mountShell('classrooms.html', { allowGuest: true }), getDemoMode()])
+  .then(([u, demo]) => {
     user = u;
+    demoEnabled = demo;
     if (user?.role === 'ADMIN') {
       headActions.innerHTML = '<button class="btn primary" id="addRoomBtn" type="button">+ Add Classroom</button>';
       document.getElementById('addRoomBtn').addEventListener('click', openCreateModal);
     } else if (!user) {
-      headActions.innerHTML = '<a class="btn primary" href="login.html">Sign in</a>';
+      headActions.innerHTML = `${demoEnabled ? '<button class="btn" id="seedDemoBtn" type="button">Try as Teacher (Demo)</button>' : ''}<a class="btn primary" href="login.html">Sign in</a>`;
+      document.getElementById('seedDemoBtn')?.addEventListener('click', () => {
+        startDemoSession('TEACHER').then(() => location.reload()).catch((err) => toast(errText(err), true));
+      });
     }
     load();
   })

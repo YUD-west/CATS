@@ -1,14 +1,68 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
+import { env, isDemoModeEnabled } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
-import { ForbiddenError, UnauthorizedError } from '../utils/errors.js';
+import { DEMO_USERS, ensureCampusDemoData } from '../scripts/seedCampus.js';
+import { ForbiddenError, NotFoundError, UnauthorizedError } from '../utils/errors.js';
 import { createAuditLog } from './auditService.js';
 
 // Pre-computed bcrypt hash used solely to equalize timing when an email is unknown.
 const DUMMY_PASSWORD_HASH =
   '$2b$12$C6UzMDM.H6dfI/f/IKxGhu5uY8Y6sB9L0N5uY8Y6sB9L0N5uY8Y6W';
+
+async function issueUserSession(
+  user,
+  { ipAddress, userAgent, auditAction = 'LOGIN_SUCCESS', extraDetails = {} }
+) {
+  const jti = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + env.SESSION_TTL_MS);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.session.create({
+      data: {
+        id: jti,
+        userId: user.id,
+        expiresAt,
+        ipAddress: ipAddress ? String(ipAddress).slice(0, 45) : null,
+        userAgent: userAgent ? String(userAgent).slice(0, 255) : null
+      }
+    });
+
+    await createAuditLog(tx, {
+      actorId: user.id,
+      action: auditAction,
+      entityType: 'AUTH',
+      entityId: user.id,
+      details: { sessionId: jti, ...extraDetails },
+      ipAddress
+    });
+  });
+
+  const token = jwt.sign(
+    {
+      sub: String(user.id),
+      role: user.role,
+      jti
+    },
+    env.JWT_SECRET,
+    {
+      algorithm: 'HS256',
+      expiresIn: env.JWT_EXPIRES_IN
+    }
+  );
+
+  return {
+    token,
+    user: {
+      id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      role: user.role,
+      department: user.department
+    }
+  };
+}
 
 export async function login({ email, password, ipAddress, userAgent }) {
   const user = await prisma.user.findUnique({
@@ -51,53 +105,31 @@ export async function login({ email, password, ipAddress, userAgent }) {
     throw new ForbiddenError('Account is deactivated. Contact an administrator.');
   }
 
-  const jti = crypto.randomUUID();
-  const expiresAt = new Date(Date.now() + env.SESSION_TTL_MS);
+  return issueUserSession(user, { ipAddress, userAgent });
+}
 
-  await prisma.$transaction(async (tx) => {
-    await tx.session.create({
-      data: {
-        id: jti,
-        userId: user.id,
-        expiresAt,
-        ipAddress: ipAddress ? String(ipAddress).slice(0, 45) : null,
-        userAgent: userAgent ? String(userAgent).slice(0, 255) : null
-      }
-    });
+export async function demoLogin({ role, ipAddress, userAgent }) {
+  if (!isDemoModeEnabled()) {
+    throw new NotFoundError('Demo mode is not enabled on this deployment');
+  }
 
-    await createAuditLog(tx, {
-      actorId: user.id,
-      action: 'LOGIN_SUCCESS',
-      entityType: 'AUTH',
-      entityId: user.id,
-      details: { sessionId: jti },
-      ipAddress
-    });
+  await ensureCampusDemoData({ includeSampleActivity: true });
+
+  const spec = DEMO_USERS[role];
+  const user = await prisma.user.findUnique({
+    where: { email: spec.email }
   });
 
-  const token = jwt.sign(
-    {
-      sub: String(user.id),
-      role: user.role,
-      jti
-    },
-    env.JWT_SECRET,
-    {
-      algorithm: 'HS256',
-      expiresIn: env.JWT_EXPIRES_IN
-    }
-  );
+  if (!user || !user.isActive) {
+    throw new ForbiddenError('Demo account is inactive');
+  }
 
-  return {
-    token,
-    user: {
-      id: user.id,
-      fullName: user.fullName,
-      email: user.email,
-      role: user.role,
-      department: user.department
-    }
-  };
+  return issueUserSession(user, {
+    ipAddress,
+    userAgent,
+    auditAction: 'DEMO_LOGIN_SUCCESS',
+    extraDetails: { demoRole: role }
+  });
 }
 
 export async function logout({ userId, sessionId, ipAddress }) {

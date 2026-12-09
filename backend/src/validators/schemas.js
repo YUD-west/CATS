@@ -23,6 +23,10 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(128)
 });
 
+export const demoLoginSchema = z.object({
+  role: z.enum(['TEACHER', 'ADMIN'])
+});
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current password is required').max(128),

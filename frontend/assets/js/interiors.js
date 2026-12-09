@@ -1,11 +1,26 @@
 import { api, errText, fetchAllClassrooms } from './api.js';
-import { mountShell } from './layout.js';
+import { getDemoMode, mountShell, startDemoSession } from './layout.js';
 import { esc, toast, LBL, readPositiveIntParam } from './ui.js';
 import { LAYOUT, floorLabel, parseFloorNumber } from './campusLayout.js';
 
 const $ = (s) => document.querySelector(s);
 const VIEWS = [['default', 'Overview'], ['front', 'Front wall'], ['back', 'Back wall'], ['windows', 'Window wall'], ['computers', 'Computer desks'], ['projector', 'Projector']];
-let user = null, rooms = [], bld = null, cur = null, viewer = null, stats = null, pop = '', selectSeq = 0;
+const SAMPLE_PREVIEW_ROOM = {
+  id: 0,
+  roomNumber: 'G-101 (Sample)',
+  building: 'Academic Block A',
+  floor: '0',
+  capacity: 45,
+  chairsCount: 45,
+  computersCount: 6,
+  hasProjector: true,
+  hasBlackboard: true,
+  otherEquipment: 'Sample interior preview — sign in as Admin or enable DEMO_MODE to seed classrooms',
+  condition: 'GOOD',
+  operationalStatus: 'OPERATIONAL',
+  computedStatus: 'AVAILABLE'
+};
+let user = null, demoEnabled = false, rooms = [], bld = null, cur = null, viewer = null, stats = null, pop = '', selectSeq = 0;
 const roomEndpoint = () => (user ? '/classrooms' : '/public/classrooms');
 
 async function loadRooms() {
@@ -39,10 +54,14 @@ function renderInfo() {
     act.push('<p class="muted small">Administrators cannot reserve classrooms. Use <a href="reservations.html">Reservations</a> to intervene or <a href="maintenance.html">Maintenance</a> to log repairs.</p>');
   }
   if (!user) {
-    act.push('<p class="muted small">Public read-only view. <a href="login.html">Sign in</a> as a Teacher or Administrator to reserve or report issues.</p>');
+    act.push('<p class="muted small">Public read-only view. Sign in as a Teacher or Administrator to reserve or report issues.</p>');
   }
+  const guestAuthBtns = !user
+    ? `${demoEnabled ? '<button class="btn" data-act="demo-teacher" type="button">Try as Teacher (Demo)</button>' : ''}<a class="btn primary" href="login.html">Sign in</a>`
+    : '<button class="btn" data-act="report" type="button">Report equipment problem</button>';
   el.innerHTML = `<h2>Room ${esc(c.roomNumber)}</h2><p class="muted small">${esc(c.building)} · ${flabel(c.floor ?? '—')}</p>
     <p><span class="pill ${c.computedStatus}">${LBL[c.computedStatus] ?? esc(c.computedStatus)}</span> <span class="muted small">Operational: ${esc(c.operationalStatus)}</span></p>
+    ${c.id === 0 ? '<div class="notice">No classrooms exist in the database yet — displaying an illustrative Woliso classroom 3D preview.</div>' : ''}
     ${c.activeReservationAlert ? '<div class="notice warn">Active reservation flagged by backend (see <a href="maintenance.html">Maintenance</a> / <a href="reservations.html">Reservations</a>).</div>' : ''}
     <dl class="facts">
       <dt>Capacity</dt><dd>${esc(c.capacity)}</dd>
@@ -56,7 +75,7 @@ function renderInfo() {
       ${Array.isArray(c.openEquipmentReports) ? `<dt>Open equipment reports</dt><dd>${c.openEquipmentReports.length}</dd>` : ''}
     </dl>
     ${ar ? `<p class="small">Reserved${ar.teacher?.fullName ? ' by ' + esc(ar.teacher.fullName) : mine ? ' by you' : ''}${ar.reservedAt ? ` since ${esc(new Date(ar.reservedAt).toLocaleString())}` : ''}.</p>` : ''}
-    <div class="actions">${act.join('')}${user ? '<button class="btn" data-act="report" type="button">Report equipment problem</button>' : '<a class="btn primary" href="login.html">Sign in</a>'}</div>
+    <div class="actions">${c.id === 0 && demoEnabled ? '<button class="btn primary" data-act="demo-teacher" type="button">Try as Teacher & Seed Demo</button><a class="btn" href="login.html">Sign in</a>' : guestAuthBtns}</div>
     ${user ? `<form id="rep" hidden>
       <label>Equipment item<input name="equipmentItem" required minlength="2" maxlength="100"></label>
       <label>Issue<select name="issueType"><option>DAMAGED</option><option>MISSING</option><option>MALFUNCTIONING</option><option>OTHER</option></select></label>
@@ -127,6 +146,9 @@ $('#list').addEventListener('click', (e) => {
 
 $('#info').addEventListener('click', (e) => {
   const a = e.target.closest('[data-act]')?.dataset.act;
+  if (a === 'demo-teacher') {
+    startDemoSession('TEACHER').then(() => location.reload()).catch((err) => toast(errText(err), true));
+  }
   if (a === 'report') $('#rep').hidden = !$('#rep').hidden;
   if (a === 'reserve') {
     const notes = $('#resNotes')?.value.trim() || null;
@@ -188,23 +210,15 @@ $('#bld').addEventListener('change', (e) => {
 
 (async function init() {
   try {
-    user = await mountShell('classroom-interiors.html', { allowGuest: true });
+    [user, demoEnabled] = await Promise.all([
+      mountShell('classroom-interiors.html', { allowGuest: true }),
+      getDemoMode()
+    ]);
     await loadRooms();
   } catch (e) {
     $('#info').innerHTML = `<p class="error">${esc(errText(e))}</p>`;
     return;
   }
-  if (!rooms.length) {
-    $('#info').innerHTML = '<p class="muted">No classrooms exist yet.</p>';
-    $('#c').hidden = true;
-    return;
-  }
-  const names = [...new Set(rooms.map((r) => r.building))].sort();
-  const deepId = readPositiveIntParam('classroomId');
-  const target = deepId ? rooms.find((r) => r.id === deepId) : null;
-  $('#bld').innerHTML = names.map((n) => `<option>${esc(n)}</option>`).join('');
-  bld = target ? target.building : names[0];
-  $('#bld').value = bld;
   try {
     const { InteriorViewer } = await import('./interiorViewer.js');
     viewer = new InteriorViewer($('#c'));
@@ -213,6 +227,21 @@ $('#bld').addEventListener('change', (e) => {
     $('#c').hidden = true;
     $('#nogl').hidden = false;
   }
+  if (!rooms.length) {
+    bld = SAMPLE_PREVIEW_ROOM.building;
+    $('#bld').innerHTML = `<option>${esc(bld)}</option>`;
+    cur = SAMPLE_PREVIEW_ROOM;
+    if (viewer) stats = viewer.setRoom(cur);
+    renderInfo();
+    renderHud();
+    return;
+  }
+  const names = [...new Set(rooms.map((r) => r.building))].sort();
+  const deepId = readPositiveIntParam('classroomId');
+  const target = deepId ? rooms.find((r) => r.id === deepId) : null;
+  $('#bld').innerHTML = names.map((n) => `<option>${esc(n)}</option>`).join('');
+  bld = target ? target.building : names[0];
+  $('#bld').value = bld;
   if (deepId && !target) toast('Requested classroom was not found.', true);
   await select(target ? target.id : order()[0].id);
 })();

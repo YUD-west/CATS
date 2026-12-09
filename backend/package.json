@@ -13,6 +13,7 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:status": "prisma migrate status",
     "bootstrap:admin": "node src/scripts/bootstrapAdmin.js",
+    "seed:campus": "node src/scripts/seedCampus.js",
     "cleanup:sessions": "node src/scripts/cleanupSessions.js",
     "test": "node --test --test-concurrency=1 tests/*.test.js"
   },

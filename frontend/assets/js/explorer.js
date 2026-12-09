@@ -1,10 +1,11 @@
 import { api, ApiError, errText, fetchAllClassrooms } from './api.js';
-import { mountShell } from './layout.js';
+import { getDemoMode, mountShell, startDemoSession } from './layout.js';
 import { esc, toast, LBL, readPositiveIntParam } from './ui.js';
 import { LAYOUT, placeRooms, floorLabel, parseFloorNumber } from './campusLayout.js';
 
 const $ = (s) => document.querySelector(s);
 let user = null;
+let demoEnabled = false;
 const roomEndpoint = () => (user ? '/classrooms' : '/public/classrooms');
 let rooms = [];
 let allRooms = [];
@@ -143,7 +144,7 @@ async function openRoom(rawId) {
       <dl><dt>Capacity</dt><dd>${esc(c.capacity)}</dd><dt>Chairs</dt><dd>${esc(c.chairsCount)}</dd><dt>Computers</dt><dd>${esc(c.computersCount)}</dd><dt>Projector</dt><dd>${c.hasProjector ? 'Yes' : 'No'}</dd><dt>Blackboard</dt><dd>${c.hasBlackboard ? 'Yes' : 'No'}</dd><dt>Condition</dt><dd>${esc(c.condition)}</dd>${c.otherEquipment ? `<dt>Other</dt><dd>${esc(c.otherEquipment)}</dd>` : ''}${Array.isArray(c.openMaintenanceRecords) ? `<dt>Open maintenance</dt><dd>${c.openMaintenanceRecords.length}</dd>` : ''}${Array.isArray(c.openEquipmentReports) ? `<dt>Open equipment reports</dt><dd>${c.openEquipmentReports.length}</dd>` : ''}</dl>
       ${ar ? `<p class="small">Reserved${ar.teacher?.fullName ? ' by ' + esc(ar.teacher.fullName) : mine ? ' by you' : ''} since ${esc(new Date(ar.reservedAt).toLocaleString())}.</p>` : ''}
       ${c.activeReservationAlert ? '<p class="notice">Active reservation flagged by backend (see Maintenance / Reservations).</p>' : ''}
-      <div class="actions">${act.join('')}${scene ? '<button class="btn" data-act="enter" type="button">Enter classroom (3D interior)</button>' : ''}${user ? '<button class="btn" data-act="report" type="button">Report equipment problem</button>' : '<a class="btn primary" href="login.html">Sign in</a>'}</div>
+      <div class="actions">${act.join('')}${scene ? '<button class="btn" data-act="enter" type="button">Enter classroom (3D interior)</button>' : ''}${user ? '<button class="btn" data-act="report" type="button">Report equipment problem</button>' : `${demoEnabled ? '<button class="btn" data-act="demo-teacher" type="button">Try as Teacher (Demo)</button>' : ''}<a class="btn primary" href="login.html">Sign in</a>`}</div>
       ${user ? `<form id="rep" hidden><label>Equipment item<input name="equipmentItem" required minlength="2" maxlength="100"></label>
       <label>Issue<select name="issueType"><option>DAMAGED</option><option>MISSING</option><option>MALFUNCTIONING</option><option>OTHER</option></select></label>
       <label>Description<textarea name="description" required minlength="5" maxlength="2000" rows="3"></textarea></label><button class="btn primary" type="submit">Submit report</button></form>` : ''}`;
@@ -194,6 +195,9 @@ $('#drawer').addEventListener('click', (e) => {
     renderList();
   }
   if (a === 'enter') enter();
+  if (a === 'demo-teacher') {
+    startDemoSession('TEACHER').then(() => location.reload()).catch((err) => toast(errText(err), true));
+  }
   if (a === 'report') $('#rep').hidden = !$('#rep').hidden;
   if (a === 'reserve') {
     const notes = $('#resNotes')?.value.trim() || null;
@@ -446,7 +450,10 @@ $('#replay').addEventListener('click', () => {
   const deepId = readPositiveIntParam('classroomId');
   let deepTarget = null;
   try {
-    user = await mountShell('campus-explorer.html', { allowGuest: true });
+    [user, demoEnabled] = await Promise.all([
+      mountShell('campus-explorer.html', { allowGuest: true }),
+      getDemoMode()
+    ]);
     const allRooms = await loadBuildings();
     if (deepId) {
       deepTarget = allRooms.find((r) => r.id === deepId) ?? null;
