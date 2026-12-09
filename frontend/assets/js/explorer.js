@@ -4,7 +4,8 @@ import { esc, toast, LBL, readPositiveIntParam } from './ui.js';
 import { LAYOUT, placeRooms, floorLabel, parseFloorNumber } from './campusLayout.js';
 
 const $ = (s) => document.querySelector(s);
-let user;
+let user = null;
+const roomEndpoint = () => (user ? '/classrooms' : '/public/classrooms');
 let rooms = [];
 let allRooms = [];
 let pagination = { page: 1, limit: 25, total: 0, totalPages: 1 };
@@ -43,7 +44,7 @@ function buildQuery() {
 }
 
 async function loadBuildings() {
-  const all = await fetchAllClassrooms();
+  const all = await fetchAllClassrooms({}, roomEndpoint());
   allRooms = all;
   const names = [...new Set(all.map((r) => r.building))].sort();
   $('#bld').innerHTML = names.length
@@ -55,7 +56,7 @@ async function loadBuildings() {
 }
 
 async function loadRooms() {
-  const d = await api('/classrooms', { query: buildQuery() });
+  const d = await api(roomEndpoint(), { query: buildQuery() });
   rooms = d.items;
   pagination = d.pagination;
 }
@@ -115,11 +116,11 @@ async function openRoom(rawId) {
     scene.setView(mode, floor);
   }
   try {
-    const { classroom: c } = await api(`/classrooms/${encodeURIComponent(id)}`);
+    const { classroom: c } = await api(`${roomEndpoint()}/${encodeURIComponent(id)}`);
     cur = c;
     const ar = c.activeReservation;
     const mine = ar && user && ar.teacherId === user.id;
-    const teacher = user.role === 'TEACHER';
+    const teacher = user?.role === 'TEACHER';
     const act = [];
     if (teacher && c.computedStatus === 'AVAILABLE') {
       act.push('<label class="small">Reservation notes (optional)<input id="resNotes" maxlength="1000" placeholder="Course or purpose (optional)"></label><button class="btn primary" data-act="reserve" type="button">Reserve this classroom</button>');
@@ -130,19 +131,22 @@ async function openRoom(rawId) {
     if (teacher && !mine && c.computedStatus !== 'AVAILABLE') {
       act.push(`<p class="muted small">Cannot be reserved: ${esc(LBL[c.computedStatus] ?? c.computedStatus)}.</p>`);
     }
-    if (!teacher) {
+    if (user && !teacher) {
       act.push('<p class="muted small">Administrators cannot reserve classrooms. Use <a href="reservations.html">Reservations</a> to intervene or <a href="maintenance.html">Maintenance</a> to log repairs.</p>');
+    }
+    if (!user) {
+      act.push('<p class="muted small">Public read-only view. <a href="login.html">Sign in</a> as a Teacher or Administrator to reserve classrooms or report issues.</p>');
     }
     d.innerHTML = `<button class="btn x" data-act="close" aria-label="Close" type="button">×</button>
       <h2>Room ${esc(c.roomNumber)}</h2><p class="muted small">${esc(c.building)} · ${esc(flabel(c.floor, 'Floor not recorded'))}</p>
       <p><span class="pill ${c.computedStatus}">${LBL[c.computedStatus] ?? esc(c.computedStatus)}</span> <span class="muted small">Operational: ${esc(c.operationalStatus)}</span></p>
-      <dl><dt>Capacity</dt><dd>${esc(c.capacity)}</dd><dt>Chairs</dt><dd>${esc(c.chairsCount)}</dd><dt>Computers</dt><dd>${esc(c.computersCount)}</dd><dt>Projector</dt><dd>${c.hasProjector ? 'Yes' : 'No'}</dd><dt>Blackboard</dt><dd>${c.hasBlackboard ? 'Yes' : 'No'}</dd><dt>Condition</dt><dd>${esc(c.condition)}</dd>${c.otherEquipment ? `<dt>Other</dt><dd>${esc(c.otherEquipment)}</dd>` : ''}<dt>Open maintenance</dt><dd>${(c.openMaintenanceRecords ?? []).length}</dd><dt>Open equipment reports</dt><dd>${(c.openEquipmentReports ?? []).length}</dd></dl>
+      <dl><dt>Capacity</dt><dd>${esc(c.capacity)}</dd><dt>Chairs</dt><dd>${esc(c.chairsCount)}</dd><dt>Computers</dt><dd>${esc(c.computersCount)}</dd><dt>Projector</dt><dd>${c.hasProjector ? 'Yes' : 'No'}</dd><dt>Blackboard</dt><dd>${c.hasBlackboard ? 'Yes' : 'No'}</dd><dt>Condition</dt><dd>${esc(c.condition)}</dd>${c.otherEquipment ? `<dt>Other</dt><dd>${esc(c.otherEquipment)}</dd>` : ''}${Array.isArray(c.openMaintenanceRecords) ? `<dt>Open maintenance</dt><dd>${c.openMaintenanceRecords.length}</dd>` : ''}${Array.isArray(c.openEquipmentReports) ? `<dt>Open equipment reports</dt><dd>${c.openEquipmentReports.length}</dd>` : ''}</dl>
       ${ar ? `<p class="small">Reserved${ar.teacher?.fullName ? ' by ' + esc(ar.teacher.fullName) : mine ? ' by you' : ''} since ${esc(new Date(ar.reservedAt).toLocaleString())}.</p>` : ''}
       ${c.activeReservationAlert ? '<p class="notice">Active reservation flagged by backend (see Maintenance / Reservations).</p>' : ''}
-      <div class="actions">${act.join('')}${scene ? '<button class="btn" data-act="enter" type="button">Enter classroom (3D interior)</button>' : ''}<button class="btn" data-act="report" type="button">Report equipment problem</button></div>
-      <form id="rep" hidden><label>Equipment item<input name="equipmentItem" required minlength="2" maxlength="100"></label>
+      <div class="actions">${act.join('')}${scene ? '<button class="btn" data-act="enter" type="button">Enter classroom (3D interior)</button>' : ''}${user ? '<button class="btn" data-act="report" type="button">Report equipment problem</button>' : '<a class="btn primary" href="login.html">Sign in</a>'}</div>
+      ${user ? `<form id="rep" hidden><label>Equipment item<input name="equipmentItem" required minlength="2" maxlength="100"></label>
       <label>Issue<select name="issueType"><option>DAMAGED</option><option>MISSING</option><option>MALFUNCTIONING</option><option>OTHER</option></select></label>
-      <label>Description<textarea name="description" required minlength="5" maxlength="2000" rows="3"></textarea></label><button class="btn primary" type="submit">Submit report</button></form>`;
+      <label>Description<textarea name="description" required minlength="5" maxlength="2000" rows="3"></textarea></label><button class="btn primary" type="submit">Submit report</button></form>` : ''}`;
     d.dataset.res = ar?.id ?? '';
   } catch (e) {
     d.innerHTML = `<p class="error">${esc(errText(e))}</p><button class="btn" data-act="close" type="button">Close</button>`;
@@ -152,7 +156,7 @@ async function openRoom(rawId) {
 async function refresh() {
   await Promise.all([
     loadRooms(),
-    fetchAllClassrooms().then((r) => { allRooms = r; })
+    fetchAllClassrooms({}, roomEndpoint()).then((r) => { allRooms = r; })
   ]);
   rebuild();
   if (sel) await openRoom(sel);
@@ -265,7 +269,7 @@ function renderHud(s) {
   lastStats = s;
   const c = cur;
   if (!c || !scene) return;
-  const can = user.role === 'TEACHER' && c.computedStatus === 'AVAILABLE';
+  const can = user?.role === 'TEACHER' && c.computedStatus === 'AVAILABLE';
   const note = `<div class="hud-pop hud-note small">Provisional interior modelled on your two photos (same template for all rooms). From this room's record: ${s.chairsShown}/${esc(c.chairsCount)} chairs, ${s.pcShown}/${esc(c.computersCount)} computers, projector ${c.hasProjector ? 'yes, RGB cable to the teacher PC' : 'no'}, board ${c.hasBlackboard ? 'yes' : 'no'}. Model limit: ${s.chairsMax} chairs, ${s.pcMax} computers.</div>`;
   $('#hud').innerHTML = `<div class="hud-top"><b>Room ${esc(c.roomNumber)}</b><span class="small">${esc(flabel(c.floor, '—'))}</span><span class="pill ${c.computedStatus}">${LBL[c.computedStatus] ?? esc(c.computedStatus)}</span>
     <button class="btn" data-hud="prev" aria-label="Previous room" type="button">‹</button><button class="btn" data-hud="next" aria-label="Next room" type="button">›</button><button class="btn" data-hud="rooms" type="button">Rooms ▾</button><button class="btn" data-hud="info" aria-label="About this model" type="button">ⓘ</button>${can ? '<button class="btn primary" data-hud="reserve" type="button">Reserve</button>' : ''}<button class="btn" data-hud="exit" type="button">↩ Exit</button></div>
@@ -442,7 +446,7 @@ $('#replay').addEventListener('click', () => {
   const deepId = readPositiveIntParam('classroomId');
   let deepTarget = null;
   try {
-    user = await mountShell('campus-explorer.html');
+    user = await mountShell('campus-explorer.html', { allowGuest: true });
     const allRooms = await loadBuildings();
     if (deepId) {
       deepTarget = allRooms.find((r) => r.id === deepId) ?? null;

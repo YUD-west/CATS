@@ -5,10 +5,11 @@ import { LAYOUT, floorLabel, parseFloorNumber } from './campusLayout.js';
 
 const $ = (s) => document.querySelector(s);
 const VIEWS = [['default', 'Overview'], ['front', 'Front wall'], ['back', 'Back wall'], ['windows', 'Window wall'], ['computers', 'Computer desks'], ['projector', 'Projector']];
-let user, rooms = [], bld = null, cur = null, viewer = null, stats = null, pop = '', selectSeq = 0;
+let user = null, rooms = [], bld = null, cur = null, viewer = null, stats = null, pop = '', selectSeq = 0;
+const roomEndpoint = () => (user ? '/classrooms' : '/public/classrooms');
 
 async function loadRooms() {
-  rooms = await fetchAllClassrooms();
+  rooms = await fetchAllClassrooms({}, roomEndpoint());
 }
 const floorRank = (f) => parseFloorNumber(f) ?? 999;
 const order = () => rooms.filter((r) => r.building === bld).sort((a, b) => (floorRank(a.floor) - floorRank(b.floor)) || String(a.roomNumber).localeCompare(String(b.roomNumber), undefined, { numeric: true }));
@@ -25,7 +26,7 @@ function renderList() {
 
 function renderInfo() {
   const c = cur, el = $('#info'); if (!c) { el.innerHTML = '<p class="muted">Select a room.</p>'; return; }
-  const ar = c.activeReservation, mine = ar && ar.teacherId === user.id, teacher = user.role === 'TEACHER', act = [];
+  const ar = c.activeReservation, mine = ar && user && ar.teacherId === user.id, teacher = user?.role === 'TEACHER', act = [];
   if (teacher && c.computedStatus === 'AVAILABLE') {
     act.push('<label class="small">Reservation notes (optional)<input id="resNotes" maxlength="1000" placeholder="Course or purpose (optional)"></label>');
     act.push('<button class="btn primary" data-act="reserve" type="button">Reserve this classroom</button>');
@@ -34,8 +35,11 @@ function renderInfo() {
   if (teacher && !mine && c.computedStatus !== 'AVAILABLE') {
     act.push(`<p class="muted small">Cannot be reserved: ${esc(LBL[c.computedStatus] ?? c.computedStatus)}.</p>`);
   }
-  if (!teacher) {
+  if (user && !teacher) {
     act.push('<p class="muted small">Administrators cannot reserve classrooms. Use <a href="reservations.html">Reservations</a> to intervene or <a href="maintenance.html">Maintenance</a> to log repairs.</p>');
+  }
+  if (!user) {
+    act.push('<p class="muted small">Public read-only view. <a href="login.html">Sign in</a> as a Teacher or Administrator to reserve or report issues.</p>');
   }
   el.innerHTML = `<h2>Room ${esc(c.roomNumber)}</h2><p class="muted small">${esc(c.building)} · ${flabel(c.floor ?? '—')}</p>
     <p><span class="pill ${c.computedStatus}">${LBL[c.computedStatus] ?? esc(c.computedStatus)}</span> <span class="muted small">Operational: ${esc(c.operationalStatus)}</span></p>
@@ -52,18 +56,18 @@ function renderInfo() {
       ${Array.isArray(c.openEquipmentReports) ? `<dt>Open equipment reports</dt><dd>${c.openEquipmentReports.length}</dd>` : ''}
     </dl>
     ${ar ? `<p class="small">Reserved${ar.teacher?.fullName ? ' by ' + esc(ar.teacher.fullName) : mine ? ' by you' : ''}${ar.reservedAt ? ` since ${esc(new Date(ar.reservedAt).toLocaleString())}` : ''}.</p>` : ''}
-    <div class="actions">${act.join('')}<button class="btn" data-act="report" type="button">Report equipment problem</button></div>
-    <form id="rep" hidden>
+    <div class="actions">${act.join('')}${user ? '<button class="btn" data-act="report" type="button">Report equipment problem</button>' : '<a class="btn primary" href="login.html">Sign in</a>'}</div>
+    ${user ? `<form id="rep" hidden>
       <label>Equipment item<input name="equipmentItem" required minlength="2" maxlength="100"></label>
       <label>Issue<select name="issueType"><option>DAMAGED</option><option>MISSING</option><option>MALFUNCTIONING</option><option>OTHER</option></select></label>
       <label>Description<textarea name="description" required minlength="5" maxlength="2000" rows="3"></textarea></label>
       <button class="btn primary" type="submit">Submit report</button>
-    </form>`;
+    </form>` : ''}`;
 }
 
 function renderHud() {
   if (!viewer || !cur) return; const c = cur;
-  const canReserve = user.role === 'TEACHER' && c.computedStatus === 'AVAILABLE';
+  const canReserve = user?.role === 'TEACHER' && c.computedStatus === 'AVAILABLE';
   const note = `<div class="hud-pop hud-note small">Provisional interior modelled on your two photos (same template for all rooms). From this room's record: ${stats.chairsShown}/${esc(c.chairsCount)} chairs, ${stats.pcShown}/${esc(c.computersCount)} computers, projector ${c.hasProjector ? 'yes, RGB cable to the teacher PC' : 'no'}, board ${c.hasBlackboard ? 'yes' : 'no'}. Model limit: ${stats.chairsMax} chairs, ${stats.pcMax} computers.</div>`;
   const chips = `<div class="hud-pop hud-rooms">${groups().map(([f, rs]) => `<div class="hud-floor"><span>${flabel(f)}</span>${rs.map((r) => `<button class="chip ${r.id === c.id ? 'on' : ''}" data-room="${esc(r.id)}" type="button"><i class="dot ${r.computedStatus}"></i>${esc(r.roomNumber)}</button>`).join('')}</div>`).join('')}</div>`;
   $('#hud').innerHTML = `<div class="hud-top"><b>Room ${esc(c.roomNumber)}</b><span class="small">${flabel(c.floor ?? '—')}</span><span class="pill ${c.computedStatus}">${LBL[c.computedStatus] ?? esc(c.computedStatus)}</span>
@@ -84,7 +88,7 @@ async function select(rawId) {
   renderInfo();
   renderHud();
   try {
-    const { classroom: full } = await api(`/classrooms/${encodeURIComponent(id)}`);
+    const { classroom: full } = await api(`${roomEndpoint()}/${encodeURIComponent(id)}`);
     if (seq !== selectSeq) return;
     cur = full;
     const idx = rooms.findIndex((r) => r.id === id);
@@ -184,7 +188,7 @@ $('#bld').addEventListener('change', (e) => {
 
 (async function init() {
   try {
-    user = await mountShell('classroom-interiors.html');
+    user = await mountShell('classroom-interiors.html', { allowGuest: true });
     await loadRooms();
   } catch (e) {
     $('#info').innerHTML = `<p class="error">${esc(errText(e))}</p>`;

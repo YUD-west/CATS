@@ -1,5 +1,5 @@
 import { prisma } from '../config/prisma.js';
-import { formatClassroom } from '../utils/classroomStatus.js';
+import { formatClassroom, formatPublicClassroom } from '../utils/classroomStatus.js';
 import { ConflictError, NotFoundError } from '../utils/errors.js';
 import { createAuditLog } from './auditService.js';
 
@@ -13,7 +13,7 @@ const CLASSROOM_INCLUDE = {
   }
 };
 
-export async function listClassrooms(filters) {
+function buildClassroomWhere(filters) {
   const {
     building,
     roomNumber,
@@ -23,9 +23,7 @@ export async function listClassrooms(filters) {
     minComputers,
     hasProjector,
     hasBlackboard,
-    condition,
-    page = 1,
-    limit = 25
+    condition
   } = filters;
 
   const where = {};
@@ -50,6 +48,13 @@ export async function listClassrooms(filters) {
     where.activeReservation = { is: null };
   }
 
+  return where;
+}
+
+export async function listClassrooms(filters) {
+  const { page = 1, limit = 25 } = filters;
+  const where = buildClassroomWhere(filters);
+
   const skip = (page - 1) * limit;
   const [rows, total] = await Promise.all([
     prisma.classroom.findMany({
@@ -71,6 +76,50 @@ export async function listClassrooms(filters) {
       totalPages: Math.max(1, Math.ceil(total / limit))
     }
   };
+}
+
+export async function listPublicClassrooms(filters) {
+  const { page = 1, limit = 25 } = filters;
+  const where = buildClassroomWhere(filters);
+  const skip = (page - 1) * limit;
+
+  const [rows, total] = await Promise.all([
+    prisma.classroom.findMany({
+      where,
+      include: {
+        activeReservation: { select: { id: true } }
+      },
+      orderBy: [{ building: 'asc' }, { roomNumber: 'asc' }],
+      skip,
+      take: limit
+    }),
+    prisma.classroom.count({ where })
+  ]);
+
+  return {
+    items: rows.map(formatPublicClassroom),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit))
+    }
+  };
+}
+
+export async function getPublicClassroomById(classroomId) {
+  const classroom = await prisma.classroom.findUnique({
+    where: { id: classroomId },
+    include: {
+      activeReservation: { select: { id: true } }
+    }
+  });
+
+  if (!classroom) {
+    throw new NotFoundError('Classroom not found');
+  }
+
+  return formatPublicClassroom(classroom);
 }
 
 export async function getClassroomById(classroomId) {

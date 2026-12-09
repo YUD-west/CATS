@@ -18,6 +18,7 @@ const reserveForm = document.getElementById('reserveForm');
 const reserveErr = document.getElementById('reserveErr');
 
 let user = null;
+const roomEndpoint = () => (user ? '/classrooms' : '/public/classrooms');
 let page = 1;
 let editingId = null;
 let statusTargetId = null;
@@ -37,10 +38,11 @@ function getFilters() {
 async function load() {
   root.innerHTML = '<div class="state">Loading classrooms…</div>';
   try {
-    const data = await api('/classrooms', { query: getFilters() });
+    const data = await api(roomEndpoint(), { query: getFilters() });
     currentItems = data.items;
     const pg = data.pagination;
-    const isAdmin = user.role === 'ADMIN';
+    const isAdmin = user?.role === 'ADMIN';
+    const isTeacher = user?.role === 'TEACHER';
 
     if (!data.items.length) {
       root.innerHTML = '<div class="state panel">No classrooms match the selected filters.</div>';
@@ -76,9 +78,9 @@ async function load() {
                 <td>
                   <div class="row">
                     <button class="btn sm" data-act="view" data-id="${esc(c.id)}" type="button">Details</button>
-                    ${!isAdmin && c.computedStatus === 'AVAILABLE' ? `<button class="btn sm primary" data-act="reserve" data-id="${esc(c.id)}" type="button">Reserve</button>` : ''}
-                    ${!isAdmin && c.activeReservation?.teacherId === user.id ? `<button class="btn sm" data-act="release" data-id="${esc(c.id)}" type="button">Release</button>` : ''}
-                    <button class="btn sm" data-act="report" data-id="${esc(c.id)}" type="button">Report</button>
+                    ${isTeacher && c.computedStatus === 'AVAILABLE' ? `<button class="btn sm primary" data-act="reserve" data-id="${esc(c.id)}" type="button">Reserve</button>` : ''}
+                    ${isTeacher && c.activeReservation?.teacherId === user.id ? `<button class="btn sm" data-act="release" data-id="${esc(c.id)}" type="button">Release</button>` : ''}
+                    ${user ? `<button class="btn sm" data-act="report" data-id="${esc(c.id)}" type="button">Report</button>` : ''}
                     ${isAdmin ? `
                       <button class="btn sm" data-act="edit" data-id="${esc(c.id)}" type="button">Edit</button>
                       <button class="btn sm" data-act="status" data-id="${esc(c.id)}" type="button">Status</button>
@@ -161,10 +163,10 @@ async function openDetails(id, showReport = false, statusMsg = '') {
   detailContent.innerHTML = '<div class="state">Loading details…</div>';
   if (!detailDlg.open) detailDlg.showModal();
   try {
-    const { classroom: c } = await api(`/classrooms/${encodeURIComponent(id)}`);
-    const isTeacher = user.role === 'TEACHER';
+    const { classroom: c } = await api(`${roomEndpoint()}/${encodeURIComponent(id)}`);
+    const isTeacher = user?.role === 'TEACHER';
     const ar = c.activeReservation;
-    const mine = ar && ar.teacherId === user.id;
+    const mine = ar && user && ar.teacherId === user.id;
     detailContent.innerHTML = `
       <h2>${esc(c.building)} · ${esc(c.roomNumber)}</h2>
       <p><span class="pill ${c.computedStatus}">${esc(LBL[c.computedStatus] ?? c.computedStatus)}</span> <span class="muted small">Operational: ${esc(c.operationalStatus)}</span></p>
@@ -178,26 +180,26 @@ async function openDetails(id, showReport = false, statusMsg = '') {
         <dt>Blackboard</dt><dd>${c.hasBlackboard ? 'Yes' : 'No'}</dd>
         <dt>Condition</dt><dd>${esc(c.condition)}</dd>
         <dt>Other equipment</dt><dd>${esc(c.otherEquipment ?? '—')}</dd>
-        <dt>Open maintenance</dt><dd>${(c.openMaintenanceRecords ?? []).length}</dd>
-        <dt>Open equipment reports</dt><dd>${(c.openEquipmentReports ?? []).length}</dd>
+        ${Array.isArray(c.openMaintenanceRecords) ? `<dt>Open maintenance</dt><dd>${c.openMaintenanceRecords.length}</dd>` : ''}
+        ${Array.isArray(c.openEquipmentReports) ? `<dt>Open equipment reports</dt><dd>${c.openEquipmentReports.length}</dd>` : ''}
       </dl>
       ${ar ? `<p class="small">Reserved since ${esc(new Date(ar.reservedAt).toLocaleString())}${ar.teacher ? ` by ${esc(ar.teacher.fullName)}` : ''}.</p>` : ''}
       ${c.activeReservationAlert ? '<p class="notice">Active reservation flagged by backend (see Maintenance / Reservations).</p>' : ''}
       <div class="row">
         ${isTeacher && c.computedStatus === 'AVAILABLE' ? `<button class="btn primary" type="button" id="detailReserve">Reserve</button>` : ''}
         ${isTeacher && mine ? `<button class="btn" type="button" id="detailRelease">Release my reservation</button>` : ''}
-        <button class="btn" type="button" id="detailReportBtn">Report equipment problem</button>
+        ${user ? `<button class="btn" type="button" id="detailReportBtn">Report equipment problem</button>` : `<a class="btn primary" href="login.html">Sign in to reserve or report</a>`}
         <a class="btn primary" href="campus-explorer.html?classroomId=${encodeURIComponent(c.id)}">Open in Campus Explorer</a>
         <a class="btn" href="classroom-interiors.html?classroomId=${encodeURIComponent(c.id)}">View 3D Interior</a>
         <button class="btn" type="button" id="closeDetail">Close</button>
       </div>
-      <form id="detailRep"${showReport ? '' : ' hidden'}>
+      ${user ? `<form id="detailRep"${showReport ? '' : ' hidden'}>
         <label>Equipment item *<input name="equipmentItem" required minlength="2" maxlength="100"></label>
         <label>Issue *<select name="issueType"><option>DAMAGED</option><option>MISSING</option><option>MALFUNCTIONING</option><option>OTHER</option></select></label>
         <label>Description *<textarea name="description" required minlength="5" maxlength="2000" rows="3"></textarea></label>
         <p id="detailRepErr" class="error small" role="alert" hidden></p>
         <button class="btn primary" type="submit">Submit report</button>
-      </form>
+      </form>` : ''}
     `;
     document.getElementById('closeDetail')?.addEventListener('click', () => detailDlg.close());
     document.getElementById('detailReserve')?.addEventListener('click', () => {
@@ -359,12 +361,14 @@ statusForm.addEventListener('submit', async (e) => {
   }
 });
 
-mountShell('classrooms.html')
+mountShell('classrooms.html', { allowGuest: true })
   .then((u) => {
     user = u;
-    if (user.role === 'ADMIN') {
+    if (user?.role === 'ADMIN') {
       headActions.innerHTML = '<button class="btn primary" id="addRoomBtn" type="button">+ Add Classroom</button>';
       document.getElementById('addRoomBtn').addEventListener('click', openCreateModal);
+    } else if (!user) {
+      headActions.innerHTML = '<a class="btn primary" href="login.html">Sign in</a>';
     }
     load();
   })

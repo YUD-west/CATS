@@ -10,7 +10,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body, query } = {}) {
+export async function api(path, { method = 'GET', body, query, redirectOn401 = true } = {}) {
   const url = new URL('/api' + path, location.origin);
   for (const [k, v] of Object.entries(query || {})) if (v !== '' && v != null) url.searchParams.set(k, v);
   const headers = { 'X-Requested-With': 'fetch' };
@@ -26,6 +26,7 @@ export async function api(path, { method = 'GET', body, query } = {}) {
   try { data = await res.json(); } catch { /* non-JSON body */ }
   if (!res.ok) {
     if (
+      redirectOn401 &&
       res.status === 401 &&
       !path.startsWith('/auth/login') &&
       !location.pathname.endsWith('/login.html')
@@ -40,11 +41,11 @@ export async function api(path, { method = 'GET', body, query } = {}) {
 /**
  * Fetch all classroom pages sequentially so lookup dropdowns include every room (>100 safe).
  */
-export async function fetchAllClassrooms(query = {}) {
+export async function fetchAllClassrooms(query = {}, basePath = '/classrooms') {
   const all = [];
   let page = 1;
   for (;;) {
-    const data = await api('/classrooms', { query: { ...query, limit: 100, page } });
+    const data = await api(basePath, { query: { ...query, limit: 100, page } });
     all.push(...data.items);
     if (page >= (data.pagination?.totalPages || 1)) break;
     page++;

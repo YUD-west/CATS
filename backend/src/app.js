@@ -13,6 +13,7 @@ import dashboardRoutes from './routes/dashboardRoutes.js';
 import equipmentReportRoutes from './routes/equipmentReportRoutes.js';
 import historyRoutes from './routes/historyRoutes.js';
 import maintenanceRoutes from './routes/maintenanceRoutes.js';
+import publicRoutes from './routes/publicRoutes.js';
 import reservationRoutes from './routes/reservationRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import { NotFoundError } from './utils/errors.js';
@@ -47,6 +48,7 @@ export function createApp({
     }
   });
 
+  app.use('/api/public', publicRoutes);
   app.use('/api/auth', createAuthRouter());
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/classrooms', classroomRoutes);

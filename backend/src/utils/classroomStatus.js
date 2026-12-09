@@ -55,3 +55,31 @@ export function formatClassroom(classroom) {
     updatedAt: classroom.updatedAt
   };
 }
+
+/**
+ * Formats a classroom for unauthenticated public browsing without exposing
+ * teacher identities, reservation notes, or internal maintenance records.
+ */
+export function formatPublicClassroom(classroom) {
+  const hasActiveReservation = Boolean(classroom.activeReservation);
+  const computedStatus = computeClassroomStatus(
+    classroom.operationalStatus,
+    hasActiveReservation
+  );
+
+  return {
+    id: classroom.id,
+    roomNumber: classroom.roomNumber,
+    building: classroom.building,
+    floor: classroom.floor,
+    capacity: classroom.capacity,
+    chairsCount: classroom.chairsCount,
+    computersCount: classroom.computersCount,
+    hasProjector: classroom.hasProjector,
+    hasBlackboard: classroom.hasBlackboard,
+    otherEquipment: classroom.otherEquipment,
+    condition: classroom.condition,
+    operationalStatus: classroom.operationalStatus,
+    computedStatus
+  };
+}
