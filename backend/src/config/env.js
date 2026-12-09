@@ -9,24 +9,36 @@ const envPath = path.resolve(__dirname, '../../.env');
 
 dotenv.config({ path: envPath, quiet: true });
 
+const emptyToUndefined = (val) =>
+  typeof val === 'string' && val.trim() === '' ? undefined : val;
+
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  HOST: z.string().trim().optional(),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  CORS_ORIGIN: z.string().min(1).default('http://localhost:4000'),
-  TRUST_PROXY: z.string().trim().optional().default('false'),
-  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  NODE_ENV: z.preprocess(
+    emptyToUndefined,
+    z.enum(['development', 'test', 'production']).default('development')
+  ),
+  HOST: z.preprocess(emptyToUndefined, z.string().trim().optional()),
+  PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(4000)),
+  CORS_ORIGIN: z.preprocess(emptyToUndefined, z.string().min(1).default('http://localhost:4000')),
+  TRUST_PROXY: z.preprocess(emptyToUndefined, z.string().trim().optional().default('false')),
+  SHUTDOWN_TIMEOUT_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1000).max(60000).default(10000)
+  ),
   DATABASE_URL: z
     .string()
     .min(1, 'DATABASE_URL is required')
     .refine((val) => val.startsWith('mysql://'), 'DATABASE_URL must be a mysql:// URL'),
-  DATABASE_URL_TEST: z
-    .string()
-    .optional()
-    .refine(
-      (val) => !val || val.startsWith('mysql://'),
-      'DATABASE_URL_TEST must be a mysql:// URL'
-    ),
+  DATABASE_URL_TEST: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .optional()
+      .refine(
+        (val) => !val || val.startsWith('mysql://'),
+        'DATABASE_URL_TEST must be a mysql:// URL'
+      )
+  ),
   JWT_SECRET: z
     .string()
     .min(32, 'JWT_SECRET must be at least 32 characters')
@@ -34,20 +46,38 @@ const envSchema = z.object({
       (val) => !val.includes('CHANGE_ME'),
       'JWT_SECRET must not use placeholder value'
     ),
-  JWT_EXPIRES_IN: z
-    .string()
-    .regex(/^\d+[smhd]$/, 'JWT_EXPIRES_IN must match <number><s|m|h|d>, e.g. 8h')
-    .default('8h'),
-  SESSION_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
-  SESSION_CLEANUP_INTERVAL_MS: z.coerce.number().int().min(0).default(3600000),
-  LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900000),
-  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
-  CRON_SECRET: z
-    .string()
-    .trim()
-    .min(16, 'CRON_SECRET must be at least 16 characters')
-    .refine((val) => !val.includes('CHANGE_ME'), 'CRON_SECRET must not use placeholder value')
-    .optional()
+  JWT_EXPIRES_IN: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .regex(/^\d+[smhd]$/, 'JWT_EXPIRES_IN must match <number><s|m|h|d>, e.g. 8h')
+      .default('8h')
+  ),
+  SESSION_RETENTION_DAYS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(3650).default(30)
+  ),
+  SESSION_CLEANUP_INTERVAL_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(0).default(3600000)
+  ),
+  LOGIN_RATE_LIMIT_WINDOW_MS: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1000).default(900000)
+  ),
+  LOGIN_RATE_LIMIT_MAX: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).default(10)
+  ),
+  CRON_SECRET: z.preprocess(
+    emptyToUndefined,
+    z
+      .string()
+      .trim()
+      .min(16, 'CRON_SECRET must be at least 16 characters')
+      .refine((val) => !val.includes('CHANGE_ME'), 'CRON_SECRET must not use placeholder value')
+      .optional()
+  )
 });
 
 export function parseTrustProxy(raw) {

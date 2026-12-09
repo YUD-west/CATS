@@ -42,7 +42,7 @@ export async function mountShell(active, { allowGuest = false } = {}) {
     const data = await api('/auth/me', { redirectOn401: !allowGuest }); // 401 -> api.js redirects when protected
     user = data.user;
   } catch (err) {
-    if (!allowGuest || err?.status !== 401) {
+    if (!allowGuest) {
       throw err;
     }
   }

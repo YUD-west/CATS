@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import test, { after, beforeEach } from 'node:test';
@@ -175,4 +176,50 @@ test('schema.prisma includes rhel-openssl-3.0.x binaryTarget and root package.js
   assert.match(schema, /binaryTargets\s*=\s*\["native",\s*"rhel-openssl-3\.0\.x"\]/);
   const rootPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
   assert.equal(rootPkg.type, 'module');
+  const backendPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'backend/package.json'), 'utf8'));
+  assert.equal(backendPkg.scripts.postinstall, 'prisma generate');
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'vercel.json'), 'utf8'));
+  assert.equal(
+    vercelCfg.functions?.['api/index.js']?.includeFiles,
+    'backend/node_modules/.prisma/client/**'
+  );
+});
+
+test('api/index.js returns sanitized 503 diagnostic without leaking secrets on env error and ignores empty PORT/HOST', async () => {
+  const diagScript = `
+    import handler from './api/index.js';
+    let statusCode = 200;
+    const headers = {};
+    let payload = null;
+    const res = {
+      setHeader(k, v) { headers[k] = v; },
+      status(code) { statusCode = code; return this; },
+      json(body) { payload = body; return this; }
+    };
+    await handler({ method: 'GET', url: '/api/health', headers: {} }, res);
+    console.log(JSON.stringify({ statusCode, cache: headers['Cache-Control'], payload }));
+  `;
+
+  const out = execFileSync(process.execPath, ['--input-type=module', '-e', diagScript], {
+    cwd: repoRoot,
+    env: {
+      PATH: process.env.PATH,
+      NODE_ENV: 'production',
+      VERCEL: '1',
+      PORT: '',
+      HOST: '',
+      DATABASE_URL: 'mysql://superUser:TopSecretPass99@db.example.com:3306/test',
+      JWT_SECRET: 'short'
+    },
+    encoding: 'utf8'
+  });
+
+  const parsed = JSON.parse(out.trim());
+  assert.equal(parsed.statusCode, 503);
+  assert.equal(parsed.cache, 'no-store');
+  assert.equal(parsed.payload.status, 'error');
+  assert.equal(parsed.payload.error.code, 'ENV_VALIDATION_FAILED');
+  assert.ok(parsed.payload.error.invalidKeys.includes('JWT_SECRET'));
+  assert.ok(!parsed.payload.error.invalidKeys.includes('PORT'));
+  assert.ok(!out.includes('TopSecretPass99'));
 });
