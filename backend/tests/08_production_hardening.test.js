@@ -110,21 +110,19 @@ test('Prisma CLI is pinned in production dependencies and aligned with package-l
   assert.equal(lock.packages['node_modules/prisma'].devOptional, undefined);
 });
 
-test('vercel.json and render.yaml match approved deployment architecture and strict CSP', () => {
+test('vercel.json matches full-stack serverless architecture and strict CSP', () => {
   const vercel = JSON.parse(fs.readFileSync(path.join(repoRoot, 'vercel.json'), 'utf8'));
+  assert.equal(vercel.installCommand, 'npm --prefix backend ci --omit=dev');
+  assert.equal(vercel.buildCommand, 'npm --prefix backend run prisma:generate');
   assert.equal(vercel.outputDirectory, 'frontend');
-  assert.equal(vercel.rewrites?.[0]?.source, '/api/:path*');
-  assert.match(vercel.rewrites?.[0]?.destination ?? '', /^https:\/\/.+\/api\/:path\*$/);
+  assert.equal(vercel.rewrites?.[0]?.source, '/api/(.*)');
+  assert.equal(vercel.rewrites?.[0]?.destination, '/api/index.js');
+  assert.equal(vercel.crons?.[0]?.path, '/api/cron/cleanup-sessions');
+  assert.equal(vercel.crons?.[0]?.schedule, '0 3 * * *');
   const staticHeaders = vercel.headers?.find((h) => h.source === '/((?!api/).*)')?.headers ?? [];
   const cspHeader = staticHeaders.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
   assert.match(cspHeader, /object-src 'none'/);
   assert.match(cspHeader, /script-src 'self'/);
   assert.match(cspHeader, /style-src 'self'/);
   assert.equal(cspHeader.includes("'unsafe-inline'"), false);
-
-  const renderYaml = fs.readFileSync(path.join(repoRoot, 'render.yaml'), 'utf8');
-  assert.match(renderYaml, /rootDir:\s*backend/);
-  assert.match(renderYaml, /healthCheckPath:\s*\/api\/health/);
-  assert.match(renderYaml, /preDeployCommand:\s*npm run prisma:deploy/);
-  assert.match(renderYaml, /startCommand:\s*npm start/);
 });

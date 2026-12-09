@@ -8,6 +8,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { corsMiddleware, csrfOriginGuard, securityHeaders } from './middleware/security.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import classroomRoutes from './routes/classroomRoutes.js';
+import cronRoutes from './routes/cronRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import equipmentReportRoutes from './routes/equipmentReportRoutes.js';
 import historyRoutes from './routes/historyRoutes.js';
@@ -18,7 +19,10 @@ import { NotFoundError } from './utils/errors.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function createApp({ trustProxy = env.TRUST_PROXY } = {}) {
+export function createApp({
+  trustProxy = env.TRUST_PROXY,
+  serveStatic = !Boolean(process.env.VERCEL)
+} = {}) {
   const app = express();
   const isProd = env.NODE_ENV === 'production';
 
@@ -51,32 +55,35 @@ export function createApp({ trustProxy = env.TRUST_PROXY } = {}) {
   app.use('/api/equipment-reports', equipmentReportRoutes);
   app.use('/api/history', historyRoutes);
   app.use('/api/users', userRoutes);
+  app.use('/api/cron', cronRoutes);
 
-  // Never serve markdown or internal documentation files from the public webroot.
-  app.use((req, res, next) => {
-    if (req.path.toLowerCase().endsWith('.md')) {
-      return res.status(404).type('text/plain').send('Not Found');
-    }
-    return next();
-  });
-
-  app.use(
-    express.static(path.join(__dirname, '../../frontend'), {
-      dotfiles: 'ignore',
-      setHeaders(res, filePath) {
-        if (!isProd || filePath.endsWith('.html')) {
-          res.setHeader('Cache-Control', 'no-cache');
-          return;
-        }
-        const normalized = filePath.replace(/\\/g, '/');
-        if (normalized.includes('/assets/vendor/three/')) {
-          res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
-        } else {
-          res.setHeader('Cache-Control', 'public, max-age=3600');
-        }
+  if (serveStatic) {
+    // Never serve markdown or internal documentation files from the public webroot.
+    app.use((req, res, next) => {
+      if (req.path.toLowerCase().endsWith('.md')) {
+        return res.status(404).type('text/plain').send('Not Found');
       }
-    })
-  );
+      return next();
+    });
+
+    app.use(
+      express.static(path.join(__dirname, '../../frontend'), {
+        dotfiles: 'ignore',
+        setHeaders(res, filePath) {
+          if (!isProd || filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+            return;
+          }
+          const normalized = filePath.replace(/\\/g, '/');
+          if (normalized.includes('/assets/vendor/three/')) {
+            res.setHeader('Cache-Control', 'public, max-age=604800, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          }
+        }
+      })
+    );
+  }
 
   app.use('/api', (_req, _res, next) => {
     next(new NotFoundError('API endpoint not found'));

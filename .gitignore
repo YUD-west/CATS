@@ -18,6 +18,7 @@ logs/
 npm-debug.log*
 tmp/
 .tmp/
+.vercel/
 
 # Local databases & dumps (do not ignore prisma/migrations/*.sql)
 *.sqlite

@@ -111,52 +111,59 @@ npm run verify -- ..\frontend
 
 ---
 
-## 3. Production Deployment Configuration (Vercel + Render + Managed MySQL 8)
+## 3. Production Deployment Configuration (Vercel Full-Stack + Managed MySQL 8)
 
-CATS preserves its approved architecture: static Vanilla ES modules + Three.js on **Vercel** (`vercel.json`), Express + Prisma on **Render** (`render.yaml`, root `backend`), and a persistent **MySQL 8.0.16+ InnoDB** database.
+CATS runs both its static frontend and its Express REST API inside a single **Vercel** project (`vercel.json` + `api/index.js`), backed by an external **Managed MySQL 8.0.16+ InnoDB** database. *(Legacy `render.yaml` remains untouched for reference if an always-on Express container is ever preferred.)*
 
 ### Managed MySQL 8 Requirements
 
 - Must be a true **MySQL 8.0.16+ (InnoDB)** instance (required for `CHECK` constraints, foreign keys, `SELECT ... FOR UPDATE`, and `GET_LOCK` advisory locks — do not use MariaDB or Vitess/PlanetScale).
-- Place the MySQL instance in the **same geographic region** as Render to minimize query latency.
-- Append conservative pooling and TLS verification parameters to `DATABASE_URL` (URL-encode special password characters):
-  `mysql://<USER>:<PASSWORD>@<HOST>:<PORT>/cats_db?connection_limit=5&pool_timeout=15&sslaccept=strict`
+- Place the MySQL instance in the **same geographic region** as your Vercel Serverless Function region to minimize connection and query latency.
+- Append serverless-safe pooling and strict TLS parameters to `DATABASE_URL` (URL-encode special password characters; `backend/src/config/prisma.js` also auto-applies `connection_limit=1&pool_timeout=15` on Vercel if omitted):
+  `mysql://<USER>:<PASSWORD>@<HOST>:<PORT>/cats_db?connection_limit=1&pool_timeout=15&sslaccept=strict`
   *(If your MySQL provider uses a custom CA certificate, place it under `backend/prisma/certs/ca.pem` or pass `&sslcert=./certs/ca.pem` relative to `backend/prisma/`.)*
-- Enable automated daily backups and perform a restore drill before importing production records.
+- Choose a MySQL plan whose `max_connections` covers concurrent Vercel function executions × `1` connection each (plus migrations/admin tools). Enable automated daily backups and test restoration before importing production records.
 
-### Render Backend Service (`Root Directory: backend`)
+### Vercel Full-Stack Project (`Root Directory: .`)
 
-Configured via `render.yaml` (or matching manual Web Service settings):
+Configured via `vercel.json`, `package.json`, and `api/index.js`:
 
 | Setting | Value |
 |---|---|
-| **Root Directory** | `backend` |
-| **Runtime** | Node `>= 20.0.0` |
-| **Build Command** | `npm ci --omit=dev && npx --no-install prisma generate` |
-| **Pre-Deploy Command** | `npm run prisma:deploy` *(paid plans; never run migrations on every server boot)* |
-| **Start Command** | `npm start` *(runs `node src/server.js` listening on `HOST=0.0.0.0` and Render's `PORT`)* |
-| **Health Check Path** | `/api/health` *(expects HTTP `200`, `{"status":"ok","database":"connected"}`)* |
-| **Instances** | `1` *(avoids duplicate `setInterval` session cleanup timers)* |
+| **Framework Preset** | `Other` |
+| **Root Directory** | `.` *(repository root)* |
+| **Install Command** | `npm --prefix backend ci --omit=dev` *(installs pinned `prisma` `6.19.3` & `@prisma/client` without `devDependencies`)* |
+| **Build Command** | `npm --prefix backend run prisma:generate` *(generates Linux `rhel-openssl-3.0.x` + native Prisma query engines)* |
+| **Output Directory** | `frontend` *(serves the 11 HTML5 pages + Vanilla ES modules + vendored Three.js statically)* |
+| **Serverless Entrypoint** | `api/index.js` *(re-exports Express `app` from `backend/src/app.js`; never calls `app.listen()`)* |
+| **API Routing** | `/api/(.*)` → `/api/index.js` *(no cross-domain proxy; first-party cookies work cleanly)* |
+| **Function Timeout** | `maxDuration: 30` seconds on `api/index.js` |
+| **Session Cleanup Cron** | Daily `0 3 * * *` → `GET /api/cron/cleanup-sessions` *(authenticated with `CRON_SECRET` Bearer token)* |
 
-Reference `backend/.env.production.example` for all required environment variables:
-- `NODE_ENV=production`, `HOST=0.0.0.0`, `SHUTDOWN_TIMEOUT_MS=10000`
-- `CORS_ORIGIN=https://<your-vercel-app>.vercel.app` *(exact HTTPS origin, no trailing slash)*
-- `TRUST_PROXY=1` *(trusts Render's load balancer hop so direct `.onrender.com` requests cannot spoof `X-Forwarded-For`)*
-- `DATABASE_URL`, `JWT_SECRET` (`>= 32` chars random hex), `JWT_EXPIRES_IN=8h`, `SESSION_RETENTION_DAYS=30`, `SESSION_CLEANUP_INTERVAL_MS=3600000`, `LOGIN_RATE_LIMIT_WINDOW_MS=900000`, `LOGIN_RATE_LIMIT_MAX=10`
+Reference `backend/.env.production.example` for all required Vercel Environment Variables:
+- `NODE_ENV=production`
+- `CORS_ORIGIN=https://<your-vercel-domain>.vercel.app` *(exact HTTPS origin, no trailing slash; include your custom domain if attached)*
+- `TRUST_PROXY=1` *(defaults automatically to `1` on Vercel so `express-rate-limit` & login auditing see Vercel's forwarded client IP)*
+- `DATABASE_URL` *(TLS MySQL 8 URI with `connection_limit=1&pool_timeout=15&sslaccept=strict`)*
+- `JWT_SECRET` (`>= 32` chars random hex), `JWT_EXPIRES_IN=8h`
+- `CRON_SECRET` (`>= 16` chars random hex — required when `VERCEL` is set so Vercel Cron can call `/api/cron/cleanup-sessions` securely)
+- Optional tuning: `SESSION_RETENTION_DAYS=30`, `LOGIN_RATE_LIMIT_WINDOW_MS=900000`, `LOGIN_RATE_LIMIT_MAX=10`
 
-### Vercel Frontend Project (`Root Directory: .`)
+### Serverless Protections Preserved
 
-Configured via `vercel.json`:
-1. Replace `https://replace-with-your-render-service.onrender.com/api/:path*` in `vercel.json` with your actual live Render service URL (`https://<your-service>.onrender.com/api/:path*`).
-2. Deploy with **Framework Preset**: `Other`, **Root Directory**: `.`, **Build Command**: *(empty)*, **Output Directory**: `frontend` (from `vercel.json`).
-3. `/api/*` requests proxy cleanly to Render, keeping `cats_session` (`HttpOnly`, `Secure`, `SameSite=Lax`) first-party on the Vercel domain while static routes receive strict CSP (`script-src 'self'`, `style-src 'self'`, `object-src 'none'`).
-4. Update `CORS_ORIGIN` on Render to match your exact live Vercel `https://` origin. *(Note: official institutional university deployments require Vercel Pro under Vercel's Hobby non-commercial terms, and Render Starter `$7/mo` avoids Free-tier 30–60s cold starts and grants Shell + Pre-Deploy access.)*
+- **Shared Brute-Force Rate Limiting**: `backend/src/middleware/rateLimit.js` keeps `express-rate-limit` per warm container AND queries MySQL `audit_logs` (`LOGIN_FAILED`, `LOGIN_BLOCKED_INACTIVE`) across all ephemeral Vercel function instances so attackers cannot bypass failed-login throttling across cold starts. *(Malformed 400 login requests still hit per-container `express-rate-limit`.)*
+- **Concurrency & Locking**: Reservations retain Prisma `$transaction`, `SELECT ... FOR UPDATE`, MySQL advisory locks (`GET_LOCK`/`RELEASE_LOCK`), and `uq_reservations_active_classroom` against your external MySQL 8 server.
+- **Compliance & Plan Limits**: Vercel Hobby caps serverless functions (`maxDuration <= 60s`), limits Cron jobs (`0 3 * * *` is daily-compatible), and permits non-commercial projects only; institutional/university production deployments must use **Vercel Pro**.
 
 ### Deterministic Migrations & Initial Admin Bootstrap
 
-1. **Apply Migrations Once per Release**:
-   - On Render Starter+: `preDeployCommand: npm run prisma:deploy` applies pending migrations safely before traffic shifts.
-   - On Render Free (no Pre-Deploy/Shell): run `npx prisma migrate deploy` once from a trusted workstation pointed at the TLS `DATABASE_URL` before launching traffic.
-2. **Bootstrap Initial Administrator Once**:
-   - On Render Starter+: open **Render → Shell** in `backend/` and run `npm run bootstrap:admin`.
-   - On Render Free: run `npm run bootstrap:admin` once from your trusted workstation against the remote TLS `DATABASE_URL`. Never leave `BOOTSTRAP_ADMIN_PASSWORD` stored in Render environment variables.
+1. **Apply Migrations Once per Release** (from a trusted workstation or CI pipeline with network/TLS access to the external MySQL server — never run `migrate deploy` inside serverless requests):
+   ```bash
+   cd backend
+   DATABASE_URL="mysql://..." npx prisma migrate deploy
+   ```
+2. **Bootstrap Initial Administrator Once** (uses `GET_LOCK('cats_bootstrap_admin', 5)` — never leave `BOOTSTRAP_ADMIN_PASSWORD` saved in Vercel environment variables):
+   ```bash
+   cd backend
+   DATABASE_URL="mysql://..." BOOTSTRAP_ADMIN_EMAIL="..." BOOTSTRAP_ADMIN_NAME="..." BOOTSTRAP_ADMIN_PASSWORD="..." npm run bootstrap:admin
+   ```

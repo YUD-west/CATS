@@ -41,7 +41,13 @@ const envSchema = z.object({
   SESSION_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
   SESSION_CLEANUP_INTERVAL_MS: z.coerce.number().int().min(0).default(3600000),
   LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(900000),
-  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10)
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
+  CRON_SECRET: z
+    .string()
+    .trim()
+    .min(16, 'CRON_SECRET must be at least 16 characters')
+    .refine((val) => !val.includes('CHANGE_ME'), 'CRON_SECRET must not use placeholder value')
+    .optional()
 });
 
 export function parseTrustProxy(raw) {
@@ -147,13 +153,19 @@ export function validateProductionConfig(data) {
   if (data.DATABASE_URL.includes('CHANGE_ME')) {
     throw new Error('Production config error: DATABASE_URL must not contain placeholder credentials');
   }
+
+  if (process.env.VERCEL && !data.CRON_SECRET) {
+    throw new Error('Production config error: CRON_SECRET is required on Vercel deployments');
+  }
 }
 
 validateProductionConfig(parsed.data);
 
 export const env = {
   ...parsed.data,
-  TRUST_PROXY: parseTrustProxy(parsed.data.TRUST_PROXY),
+  TRUST_PROXY: parseTrustProxy(
+    process.env.VERCEL && process.env.TRUST_PROXY === undefined ? '1' : parsed.data.TRUST_PROXY
+  ),
   SESSION_TTL_MS: parseDurationToMs(parsed.data.JWT_EXPIRES_IN),
   ALLOWED_ORIGINS: parsed.data.CORS_ORIGIN.split(',')
     .map((o) => o.trim())
